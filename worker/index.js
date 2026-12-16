@@ -7,7 +7,7 @@ const htmlPolicy = [
   "default-src 'self'",
   "script-src 'self'",
   "style-src 'self'",
-  "connect-src 'self'",
+  "connect-src 'self' https://www.deribit.com/api/v2/public/get_instruments https://www.deribit.com/api/v2/public/get_index_price https://www.deribit.com/api/v2/public/get_order_book",
   "img-src 'self' data:",
   "font-src 'self'",
   "object-src 'none'",

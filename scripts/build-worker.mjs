@@ -52,6 +52,11 @@ const assets = await Promise.all(publicAssets.map(async file => {
   return ['/' + file, [mime[extname(file)], source]];
 }));
 const services = await Promise.all(publicServices.map(file => readFile(join(root, 'worker', file), 'utf8')));
+// Ship only the anonymous Deribit reader to the browser. The concatenated Worker
+// uses the identical implementation, with only the entry point exported.
+const coinbase = publicServices.indexOf('coinbase-public.js');
+assets.push(['/worker/coinbase-public.js', [mime['.js'], services[coinbase]]]);
+services[coinbase] = services[coinbase].replace(/^export const handleCoinbasePublic /m, 'const handleCoinbasePublic ');
 const manifest = await readFile(join(root, '.openai', 'hosting.json'), 'utf8');
 if (JSON.parse(manifest).static) throw Error('Comparison site requires worker hosting');
 const worker = 'const assets = new Map(' + JSON.stringify(assets) + ');\n' + services.join('\n');

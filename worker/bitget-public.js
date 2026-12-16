@@ -2,6 +2,8 @@ const BITGET_DUAL_SOURCE = 'https://www.bitget.com/finance/dual-investment';
 const BITGET_LIST_ROOT = 'https://www.bitget.com/v1/finance/dualInvest/product/';
 const BITGET_HOUR = 3_600_000;
 const BITGET_TTL = 30_000;
+const BITGET_PAGE_SIZE = 1000;
+const BITGET_MAX_PAGES = 5;
 const bitgetFresh = (stamp, now) => Number.isSafeInteger(stamp) && stamp > 0 && stamp <= now + 2_000 && now - stamp < BITGET_TTL;
 function bitgetNumber(value) {
   return typeof value === 'number' || (typeof value === 'string' && /^\d+(?:\.\d+)?$/.test(value)) ? Number(value) : NaN;
@@ -10,11 +12,22 @@ function bitgetNumber(value) {
 function createBitgetPublicReader({fetchImpl = (...args) => fetch(...args), clock = Date.now} = {}) {
   const pending = new Map(), cached = new Map();
   // These two POST endpoints are the anonymous catalogue reads made by the official product page.
-  async function read(path, body) {
-    const response = await fetchImpl(BITGET_LIST_ROOT + path, {
+  async function read(path, body, signal) {
+    const request = () => fetchImpl(BITGET_LIST_ROOT + path, {
       method:'POST', headers:{accept:'application/json','content-type':'application/json'}, body:JSON.stringify(body),
-      credentials:'omit', redirect:'manual', cache:'no-store', signal:AbortSignal.timeout(10_000)
+      credentials:'omit', redirect:'manual', cache:'no-store', signal
     });
+    let response = await request();
+    if (response.status === 429) {
+      const after = response.headers.get('retry-after') ?? '1';
+      const seconds = /^\d+$/.test(after) ? Number(after) : Infinity;
+      if (seconds <= 2) {
+        await response.body?.cancel();
+        await new Promise(resolve=>setTimeout(resolve,seconds*1000));
+        signal.throwIfAborted();
+        response = await request();
+      }
+    }
     if (!response.ok) throw Error('Bitget 官方双币目录返回 HTTP ' + response.status);
     const time = Date.parse(response.headers.get('date') || '');
     if (!bitgetFresh(time,clock())) throw Error('Bitget 官方双币目录的响应时间缺失或已过期');
@@ -26,24 +39,44 @@ function createBitgetPublicReader({fetchImpl = (...args) => fetch(...args), cloc
   async function dual(side) {
     const direction = side === 'CALL' ? 1 : 0, coin = direction ? 'BTC' : 'USDT';
     const tradeTokenId = direction ? 1 : 2;
-    const [template, page] = await Promise.all([
-      read('template/list/v2', {}),
-      read('list/v3', {productTokenId:1, tradeTokenId, direction, pageNum:1, pageSize:1000,
-        timeRange:null, expirationTime:null, vipProduct:0})
-    ]);
+    const signal = AbortSignal.timeout(12_000);
+    const getPage = pageNum => read('list/v3', {productTokenId:1, tradeTokenId, direction, pageNum,
+      pageSize:BITGET_PAGE_SIZE, timeRange:null, expirationTime:null, vipProduct:0}, signal);
+    const [template, first] = await Promise.all([read('template/list/v2', {}, signal), getPage(1)]);
     const btc = Array.isArray(template.data) && template.data.find(item => item.tokenId === 1 && item.tokenName === 'BTC' && item.marketType === 1);
     const pair = btc?.directionList?.find(item => item.direction === direction && item.marketType === 1 &&
       item.productTokenId === 1 && item.productTokenName === 'BTC' && item.tradeTokenId === tradeTokenId &&
       item.tradeTokenName === coin && item.preTokenName === 'USDT');
     if (!pair) throw Error('Bitget 暂无可核验的 BTC/USDT 普通双币产品方向');
-    const list = page.data.pageProduct;
-    if (!Array.isArray(list?.items) || list.page !== 1 || list.hasNextPage !== false || list.items.length > 1000 ||
-        !Number.isSafeInteger(list.pages) || list.pages < 0 || list.pages > 1) throw Error('Bitget 普通双币产品目录不完整');
+    const list = first.data.pageProduct;
+    if (!Number.isSafeInteger(list?.pages) || list.pages < 0 || list.pages > BITGET_MAX_PAGES)
+      throw Error('Bitget 普通双币产品目录页数异常');
+    const size = list.pageSize ?? BITGET_PAGE_SIZE;
+    if (list.pages > 1 && (!Number.isSafeInteger(size) || size < 1 || size > BITGET_PAGE_SIZE ||
+        !Number.isSafeInteger(list.total) || Math.ceil(list.total / size) !== list.pages))
+      throw Error('Bitget 普通双币分页数量不一致');
+    const items = [];
+    let catalogTime = template.time;
+    // Some single-page totals include promotions. Use page boundaries for
+    // completeness and reject a changing or repeated multi-page catalogue.
+    for (let pageNum=1; pageNum<=Math.max(1,list.pages); pageNum++) {
+      const page = pageNum === 1 ? first : await getPage(pageNum);
+      const part = page.data.pageProduct;
+      const more = pageNum < list.pages;
+      const expected = more ? size : list.total - (pageNum - 1) * size;
+      if (!Array.isArray(part?.items) || part.page !== pageNum || part.pages !== list.pages ||
+          part.hasNextPage !== more || part.items.length > BITGET_PAGE_SIZE ||
+          (!part.pages && part.items.length) || (part.pages > 1 && (part.items.length !== expected ||
+            part.total !== list.total || part.pageSize !== list.pageSize))) {
+        throw Error('Bitget 普通双币分页不完整或已变化，请刷新报价');
+      }
+      catalogTime = Math.min(catalogTime,page.time);
+      items.push(...part.items);
+    }
     const products = [], seen = new Set(), now = clock();
-    const catalogTime = Math.min(template.time, page.time);
     if (!bitgetFresh(catalogTime, now)) throw Error('Bitget 双币目录已过期');
     let rejected = 0;
-    for (const row of list.items) {
+    for (const row of items) {
       if (row.stickType !== 0 || row.status !== 2 || row.direction !== direction ||
           row.productTokenId !== 1 || row.productTokenName !== 'BTC' || row.tradeTokenId !== tradeTokenId ||
           row.tradeTokenName !== coin) continue;
@@ -52,6 +85,7 @@ function createBitgetPublicReader({fetchImpl = (...args) => fetch(...args), cloc
       const hours = Math.floor(remaining / BITGET_HOUR);
       if (Number.isSafeInteger(expires) && expires <= now || Number.isSafeInteger(remaining) && hours < 1) continue;
       const observed = expires - remaining, time = Math.min(observed, catalogTime);
+      if (list.pages > 1 && seen.has(id)) throw Error('Bitget 双币分页出现重复产品，请刷新报价');
       if (!/^\d{1,24}$/.test(id) || typeof id !== 'string' || seen.has(id) ||
           !(Number.isFinite(strike) && strike > 0) || !Number.isFinite(apr) || apr < 0 ||
           !Number.isSafeInteger(expires) || expires !== bitgetNumber(row.expirationTime) || expires <= now ||

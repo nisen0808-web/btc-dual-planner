@@ -14,6 +14,11 @@ const request = (path, method = 'GET') => worker.fetch(new Request('https://exam
 const home = await request('/');
 assert.equal(home.status, 200);
 assert.match(home.headers.get('content-security-policy'), /form-action 'none'/);
+const connect = home.headers.get('content-security-policy').split('; ').find(rule=>rule.startsWith('connect-src '));
+assert.deepEqual(connect.split(' '), ['connect-src',"'self'",...['get_instruments','get_index_price','get_order_book']
+  .map(method=>'https://www.deribit.com/api/v2/public/'+method)]);
+assert.equal((await request('/worker/index.js')).status,404);
+assert.match(await (await request('/worker/coinbase-public.js')).text(),/export const handleCoinbasePublic/);
 const html = await home.text();
 assert.match(html, /comparison-app\.js/);
 assert.match(html, /comparison\.css/);
@@ -52,7 +57,7 @@ while (pending.length) {
   assert.equal(response.status, 200, 'Referenced asset ' + path);
   if (path.endsWith('.js')) {
     const script = await response.text();
-    for (const match of script.matchAll(/(?:from\s*|import\s*)["'](\.\/[^"']+\.js)["']/g)) {
+    for (const match of script.matchAll(/(?:from\s*|import\s*)["'](\.{1,2}\/[^"']+\.js)["']/g)) {
       pending.push(new URL(match[1], 'https://example.test' + path).pathname);
     }
   }

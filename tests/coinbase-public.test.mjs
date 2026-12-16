@@ -1,6 +1,7 @@
 import {readFile} from 'node:fs/promises';
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import {readVenueMarket, readVenueBook} from '../web/venue-comparison.js';
 
 const source = await readFile(new URL('../worker/coinbase-public.js', import.meta.url), 'utf8');
 const {createCoinbasePublicReader} = await import('data:text/javascript;base64,' +
@@ -16,6 +17,58 @@ function instrument(overrides = {}) {
 }
 const book = {instrument_name: symbol, state:'open', timestamp:now, change_id:21, index_price:67000,
   bids:[[20,2],[15,2.5]], asks:[[25,0.05],[30,1.04]]};
+
+test('only a rejected Deribit cloud read triggers the public, credential-free browser path',async t=>{
+  t.mock.method(Date,'now',()=>now);
+  let denied=true, locked=false;
+  const cloud=createCoinbasePublicReader({clock:()=>now,fetchImpl:async()=>new Response(null,{status:403})});
+  const methods=[];
+  t.mock.method(globalThis,'fetch',async(url,opts)=>{
+    if (url.startsWith('/')) {
+      if (denied) return cloud(new Request('https://comparison.invalid'+url));
+      return Response.json({status:'unavailable',reason:'已锁盘',platform:'coinbase',bookState:'locked'});
+    }
+    const target=new URL(url);
+    assert.equal(target.origin,'https://www.deribit.com');
+    assert.equal(opts.method,'GET');assert.equal(opts.credentials,'omit');assert.equal(opts.redirect,'manual');
+    assert.deepEqual(opts.headers,{accept:'application/json'});
+    const method=target.pathname.split('/').at(-1);
+    methods.push(method);
+    const values={get_instruments:[instrument(),instrument({option_type:'put',instrument_name:symbol.slice(0,-1)+'P'})],
+      get_index_price:{index_price:67000}, get_order_book:{...book,state:locked?'locked':'open'}};
+    return Response.json({jsonrpc:'2.0',testnet:false,usOut:now*1000,result:values[method]});
+  });
+  const [put,call]=await Promise.all(['PUT','CALL'].map(side=>readVenueMarket('coinbase',side)));
+  assert.equal(put.contracts?.[0]?.direction,'PUT',put.reason);
+  assert.equal(call.contracts[0].symbol,symbol);
+  assert.equal(call.indexCoin,'USDC');
+  const depth=await readVenueBook('coinbase',symbol);
+  assert.equal(depth.asks[0].price,25);assert.equal(depth.bids[1].qty,2.5);
+  locked=true;
+  assert.match((await readVenueBook('coinbase',symbol)).reason,/已锁盘/);
+  denied=false;
+  assert.equal((await readVenueBook('coinbase',symbol)).reason,'已锁盘');
+  assert.deepEqual(methods.sort(),['get_index_price','get_instruments','get_order_book','get_order_book']);
+});
+
+test('a rejected index waits for its directory so the next direction never inherits unfinished cloud reads',async()=>{
+  let listed=0, completed=0;
+  const cloud=createCoinbasePublicReader({clock:()=>now,fetchImpl:async url=>{
+    if (url.includes('get_instruments')) {
+      listed++;
+      await new Promise(resolve=>setTimeout(resolve,10));
+      completed++;
+      throw new TypeError('disconnected');
+    }
+    return new Response(null,{status:403});
+  }});
+  for (const side of ['PUT','CALL','PUT']) {
+    const res=await cloud(new Request('https://comparison.invalid/api/coinbase/market?type='+side));
+    assert.equal((await res.json()).code,'DERIBIT_HTTP_403');
+    assert.equal(completed,listed);
+  }
+  assert.equal(listed,3);
+});
 
 function service(overrides = {}, replyOverrides = {}) {
   const requests = [];

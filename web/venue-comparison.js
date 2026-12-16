@@ -1,4 +1,5 @@
 import { calculateVenueOption, calculateVenueDual, dualSubscriptionOpen } from './venue-math.js';
+import { handleCoinbasePublic } from '../worker/coinbase-public.js';
 
 export const venueNames = {binance:'Binance', okx:'OKX', coinbase:'Coinbase App · Deribit', gate:'Gate', bitget:'Bitget'};
 export const optionVenues = ['okx','coinbase','gate'];
@@ -10,6 +11,13 @@ async function readPublic(path) {
   try {
     const response = await fetch(path, {credentials:'omit', cache:'no-store', redirect:'error', signal:AbortSignal.timeout(15_000)});
     const payload = await response.json();
+    // Some cloud origins cannot read Deribit. Use the same public methods and
+    // validation in the visitor's browser only for that specific failure.
+    if (path.startsWith('/api/coinbase/') && response.status === 503 &&
+        payload?.platform === 'coinbase' && payload.code === 'DERIBIT_HTTP_403') {
+      const direct = await handleCoinbasePublic(new Request(new URL(path, globalThis.location?.origin ?? 'https://localhost')));
+      return await direct.json();
+    }
     if (!response.ok || payload?.status === 'unavailable') throw Error(payload?.reason || '公开报价返回 HTTP ' + response.status);
     return payload;
   } catch (error) {

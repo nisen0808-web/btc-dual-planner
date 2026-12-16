@@ -50,16 +50,20 @@ function cbLevels(rows, side) {
   });
 }
 
-function createCoinbasePublicReader({fetchImpl = (...args) => fetch(...args), clock = Date.now} = {}) {
+function createCoinbasePublicReader({fetchImpl = (...args) => fetch(...args), clock = () => Date.now()} = {}) {
   let catalogue, cataloguePending, index, indexPending;
 
   async function rpc(method, params) {
     const url = CB_PUBLIC_ROOT + method + '?' + new URLSearchParams(params);
     const reply = await fetchImpl(url, {
       method: 'GET', headers: {accept: 'application/json'}, signal: AbortSignal.timeout(12_000),
-      credentials: 'omit', cache: 'no-store', redirect: 'manual'
+      credentials: 'omit', cache: 'no-store', redirect: 'manual', referrerPolicy: 'no-referrer'
     });
-    if (!reply.ok) throw Error('Deribit 公开接口返回 HTTP ' + reply.status);
+    if (!reply.ok) {
+      const error = Error('Deribit 公开接口返回 HTTP ' + reply.status);
+      if (reply.status === 403) error.code = 'DERIBIT_HTTP_403';
+      throw error;
+    }
     const limit = method === 'get_instruments' ? 6_000_000 : 128_000;
     if (Number(reply.headers.get('content-length')) > limit) throw Error('Deribit 公开响应过大');
     const stream = reply.body?.getReader();
@@ -105,7 +109,12 @@ function createCoinbasePublicReader({fetchImpl = (...args) => fetch(...args), cl
   }
 
   async function market(direction) {
-    const [listed, current] = await Promise.all([directory(), currentIndex()]);
+    // A Worker can cancel unfinished network reads when its response is sent.
+    // Drain both before returning so a direction switch never reuses abandoned I/O.
+    const results = await Promise.allSettled([directory(), currentIndex()]);
+    const failed = results.filter(item => item.status === 'rejected');
+    if (failed.length) throw (failed.find(item => item.reason?.code === 'DERIBIT_HTTP_403') || failed[0]).reason;
+    const [listed, current] = results.map(item => item.value);
     const now = clock();
     if (!cbFresh(current.time,now)) throw Error('Deribit BTC/USDC 指数已过期');
     if (!cbFresh(listed.time,now,CB_DIRECTORY_TTL)) throw Error('Deribit BTC/USDC 挂牌目录已过期');
@@ -149,9 +158,12 @@ function createCoinbasePublicReader({fetchImpl = (...args) => fetch(...args), cl
     } catch (cause) {
       const msg = cause?.name === 'TimeoutError' ? '读取 Deribit 盘口超时' :
         cause?.message?.startsWith('Deribit') || cause?.message?.includes('期权已到期') ? cause.message : 'Deribit 公开行情暂时无法读取';
+      if (cause?.code === 'DERIBIT_HTTP_403') {
+        return Response.json({status:'unavailable', platform:'coinbase', code:cause.code, reason:msg}, {status:503,headers});
+      }
       return error(msg, 503);
     }
   };
 }
 
-const handleCoinbasePublic = createCoinbasePublicReader();
+export const handleCoinbasePublic = createCoinbasePublicReader();

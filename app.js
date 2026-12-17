@@ -21,7 +21,7 @@ const paths={
  more:'M5 12h.2m6.8 0h.2m6.8 0h.2',close:'M6 6l12 12M6 18 18 6', lock:'M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0v3m-4 5v2'};
 const ico=(i,size=18)=>`<svg aria-hidden="true" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="${paths[i]}"/></svg>`;
 function coin(k){return `<svg class="coin" viewBox="0 0 32 32" aria-hidden="true">${k=='BTC'?'<circle cx="16" cy="16" r="16" fill="#F69A1A"/><path fill="white" transform="rotate(14 16 16)" d="M9 7.8h4V4.6h2.1v3.2h2V4.6h2.1V8c6.2.8 6.4 6.3 2.7 7.7 4.8 1.2 4 8.3-2.7 8.5v3.2h-2v-3.1h-2.1v3.1H13v-3.1H8.5l.5-2.8h1.6c.7 0 1-.3 1-1v-9c0-.6-.4-1-1.2-1H9zM15.2 10.3v4.4c6.4.2 6.3-4.6 0-4.4Zm0 6.8v4.5c7.6.3 7.7-4.7 0-4.5Z"/>':'<circle cx="16" cy="16" r="16" fill="#657CED"/><path fill="#FFF" d="m16 3 8 13-8 4.7L8 16Zm0 19 8-4.7L16 29 8 17.3Z"/><path fill="#bccaff" d="m16 3 8 13-8 4.7Zm0 19 8-4.7L16 29Z"/><path fill="#8ea1fa" d="m16 12 8 4-8 4.7L8 16Z" opacity=".7"/>'}</svg>`}
-const navs=['持仓总览','历史记录','基金追踪','自定义分析'],PURPLE='#6253e6',POS='#00a683',NEG='#ea5370',palette=['#694de7','#5496f5','#26c0ae','#ffb24e','#ad8aef','#cdd5e6'];
+const navs=['持仓总览','历史记录','基金追踪','自定义分析'],PURPLE='#265a84',POS='#209678',NEG='#d75a6a',palette=['#315c7c','#5f879d','#649e96','#a5bbc6','#a9aaa2','#d3dbe1'];
 const aliases={GBTC:'灰度',BTC:'灰度迷你',IBIT:'贝莱德',FBTC:'富达',ARKB:'ARK 21Shares',BITB:'Bitwise',HODL:'VanEck',BRRR:'Valkyrie',BTCO:'景顺银河',EZBC:'富兰克林',DEFI:'Hashdex',MSBT:'摩根士丹利',BTCW:'WisdomTree 美国','BTCW / WBIT':'WisdomTree 全球','3042 / 83042 / 9042':'华夏比特币',BRRAP:'博时 HashKey','03439 / 09439':'嘉实比特币',BTCC:'Purpose','BTCX.B':'CI Galaxy',BTCQ:'3iQ',EBIT:'Evolve',BTCE:'ETC Group',ETHE:'灰度',ETH:'灰度迷你',ETHA:'贝莱德',ETHB:'贝莱德',FETH:'富达',ETHW:'Bitwise',ETHV:'VanEck',EZET:'富兰克林',QETH:'景顺银河',TETH:'21Shares','3046/83046/9046':'华夏 ETH','03009/09009':'博时 HashKey','03179/09179':'嘉实 ETH'};
 const short=f=>Object.hasOwn(aliases,f.code)?aliases[f.code]:f.name;
 
@@ -111,12 +111,17 @@ function excelBook(kind){
  const rows=kind==='day'?[current]:S().all;
  saveSheet(kind==='day'?fileTag()+'_持仓':'现货ETF历史_'+S().end,[readRows('summary',rows),readRows('detail',rows)])
 }
-function screenURL(){return location.origin+location.pathname+location.hash}
+const githubHome='https://github.com/nisen0808-web/btc-dual-planner/blob/spot-etf/README.md';
+function onPages(){return location.hostname==='nisen0808-web.github.io'&&location.pathname.startsWith('/btc-dual-planner/')}
+function screenURL(){
+ if(onPages())return location.origin+location.pathname+location.hash;
+ return githubHome
+}
 async function shareRecord(){
  if(page===3&&labCfg.custom){toast('自定义数据仅供本页使用。');return}
  const url=screenURL();
- try{await navigator.clipboard.writeText(url);toast(page===3?'已复制分析链接。':'已复制当前日期的链接。')}catch{
-  modal(page===3?'分享当前分析':'分享当前日期',`<p class="explain">可复制下方链接。链接包括币种、日期、区间和已选的分析条件，不包含导入数据或个人布局。</p><input class="field sharePath" aria-label="当前日期链接" readonly value="${esc(url)}">`);$('.sharePath').select()
+ try{await navigator.clipboard.writeText(url);toast(!onPages()?'已复制 GitHub 看板地址。':page===3?'已复制分析链接。':'已复制当前日期的链接。')}catch{
+  modal(!onPages()?'分享 GitHub 看板':page===3?'分享当前分析':'分享当前日期',`<p class="explain">${onPages()?'链接包括币种、日期、区间和已选的分析条件。':'链接打开 GitHub 数据总览。'}不包含导入数据或个人布局。</p><input class="field sharePath" aria-label="当前日期链接" readonly value="${esc(url)}">`);$('.sharePath').select()
  }
 }
 
@@ -400,21 +405,21 @@ function plot(){
  const x=i=>sp+dx*(n===1?.5:i/(n-1)),y=v=>top+(max-v)/(max-min)*(end-top);
  const t=(u,v,txt,anchor='end')=>`<text x="${u}" y="${v}" text-anchor="${anchor}">${txt}</text>`;
  const line=(a,b,c,d,col='#e8eaf2',dashes='')=>`<line x1="${a}" x2="${c}" y1="${b}" y2="${d}" stroke="${col}" stroke-width="1" stroke-dasharray="${dashes}"/>`;
- let html=`<svg viewBox="0 0 ${w} ${h}" aria-hidden="true"><defs><linearGradient id="area" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="${PURPLE}" stop-opacity=".23"/><stop offset="100%" stop-color="${PURPLE}" stop-opacity=".008"/></linearGradient></defs>`;
+ let html=`<svg viewBox="0 0 ${w} ${h}" aria-hidden="true"><defs><linearGradient id="area" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="${PURPLE}" stop-opacity=".095"/><stop offset="100%" stop-color="${PURPLE}" stop-opacity=".008"/></linearGradient></defs>`;
  const ticks=Math.round((max-min)/unit);
  for(let i=0;i<=ticks;i++){
   const v=max-unit*i,l=yLabels[i];
   html+=line(sp,y(v),right,y(v),'#e7e9f1','4 4')+t(sp-10,y(v)+4,l);
  }
- html+=`<text x="${(sp+right)/2}" y="${h*.385}" text-anchor="middle" style="font-weight:700;font-size:${Math.min(115,w*.144)}px;fill:#342778;opacity:.034;letter-spacing:-2px">@PhyrexNi</text>`;
+ html+=`<text x="${(sp+right)/2}" y="${h*.385}" text-anchor="middle" style="font-weight:700;font-size:${Math.min(115,w*.144)}px;fill:#203b55;opacity:.034;letter-spacing:-2px">@PhyrexNi</text>`;
  let bw=Math.max(.5,Math.min(17,dx/n*.65)),chunks=[],chunk=[];
  data.forEach((a,i)=>{if(a.skip||a.y==null){if(chunk.length)chunks.push(chunk);chunk=[]}else chunk.push([x(i),y(a.y)])});if(chunk.length)chunks.push(chunk);
  for(const c of chunks){
   let path='M'+c.map(([u,v])=>u.toFixed(2)+' '+v.toFixed(2)).join(' L');
-  html+=`<path d="${path} V${end} H${c[0][0]} Z" fill="url(#area)"/><path d="${path}" stroke="${PURPLE}" stroke-width="${n>230?1.8:2.7}" fill="none" stroke-linejoin="round" stroke-linecap="round"/>`;
+  html+=`<path d="${path} V${end} H${c[0][0]} Z" fill="url(#area)"/><path d="${path}" stroke="${PURPLE}" stroke-width="${n>230?1.65:2.25}" fill="none" stroke-linejoin="round" stroke-linecap="round"/>`;
   if(c.length===1)html+=`<circle cx="${c[0][0]}" cy="${c[0][1]}" r="3.5" fill="${PURPLE}"/>`
  }
- html+=maLines(data,x,y);let last=data.at(-1);if(last.y!=null&&!last.skip)html+=line(sp,y(last.y),right,y(last.y),'#c6c2f8','3 5')+`<circle cx="${x(n-1)}" cy="${y(last.y)}" r="7" fill="#e3ddff"/><circle cx="${x(n-1)}" cy="${y(last.y)}" r="4.6" fill="${PURPLE}" stroke="white" stroke-width="1.6"/>`;
+ html+=maLines(data,x,y);let last=data.at(-1);if(last.y!=null&&!last.skip)html+=line(sp,y(last.y),right,y(last.y),'#b5c9da','3 5')+`<circle cx="${x(n-1)}" cy="${y(last.y)}" r="7" fill="#dfe9ef"/><circle cx="${x(n-1)}" cy="${y(last.y)}" r="4.6" fill="${PURPLE}" stroke="white" stroke-width="1.6"/>`;
  if(mx){
   html+=line(sp,zero,right,zero,'#d8dce8')+t(sp-10,zero+4,'0')+t(sp-10,barTop+4,compact(cap))+t(sp-10,bottom+3,compact(-cap));
   data.forEach(({dy:v},i)=>{if(!v)return;const ht=Math.max(1,Math.abs(v)/cap*(zero-barTop));html+=`<rect x="${(x(i)-bw/2).toFixed(2)}" y="${(v<0?zero:zero-ht).toFixed(2)}" width="${bw}" height="${ht.toFixed(2)}" rx="${Math.min(1.35,bw/4)}" fill="${v<0?NEG:POS}" opacity=".92"/>`})
@@ -527,7 +532,7 @@ function help(){
 }
 function render(){
  const lastOffset=rememberScroll();
- $('#nav').innerHTML=navs.map((n,i)=>`<button data-do="page" data-v="${i}" class="${page===i?'active':''}" ${page===i?'aria-current="page"':''}>${i===3?ico('lab',17):''}${n}</button>`).join('');
+ $('#nav').innerHTML=navs.map((n,i)=>`<button data-do="page" data-v="${i}" class="${page===i?'active':''}" ${page===i?'aria-current="page"':''}>${n}</button>`).join('');
  $('#actions').innerHTML=`<button data-do="font" class="plain fontTrigger" title="字体大小" aria-label="字体大小"><b>Aa</b><span class="desk">字号</span></button><button data-do="help" aria-label="数据说明" class="plain" title="数据说明">${ico('book',18)}<span class="desk">数据说明</span></button><button data-do="share" class="plain" title="复制当前日期链接" aria-label="复制当前日期链接">${ico('copy',18)}<span class="desk">分享</span></button>${button('export','<span>导出<span class="actsMobile">数据</span></span>','download','primary')}`;
  $('#main').innerHTML=heading()+(page===3?labPage():page===0?overview():page===1?historyTable():fundPage());
  $('#foot').innerHTML=`<div>数据整理与维护 <a href="https://x.com/PhyrexNi" target="_blank" rel="noopener noreferrer">@PhyrexNi</a></div><div class="row"><span>数据截至 ${S().end} · 纽约时间</span><button class="sourceBtn" data-do="help">${ico('info',15)}数据说明</button></div>`;$('#foot').className='wrap between';
@@ -747,16 +752,13 @@ function cardMetric(r,k){
 function customStats(){
  const r=current,p=panelPref(),list=p.metrics,ncols=list.length<=4?list.length:list.length===6?3:4;
  if(!list.length)return '';
- let tail=r.date?series().slice(Math.max(0,r.index-24),r.index+1):[r];
  return `<section class="stats customStats" style="--count:${ncols}">${list.map((k,j)=>{
-  const [label,ic,fg,bg,note]=METRICS[k],n=cardMetric(r,k),signed=!['total','share3'].includes(k),ratio0=r[k+'Pct'];
-  const col=signed?n>0?POS:n<0?NEG:'#8392ae':PURPLE;
-  const ds=tail.map(z=>asset==='BTC'&&!z.regions.includes('美国')&&['total','share3'].includes(k)?null:cardMetric(z,k));
+  const [label,,,,note]=METRICS[k],n=cardMetric(r,k),signed=!['total','share3'].includes(k),ratio0=r[k+'Pct'];
   const text=k==='share3'?pct(n):signed?delta(n):num(n);
   const title=k==='month'&&r.date?Number(r.date.slice(5,7))+' 月以来':label;
   const sub=k==='total'?(r.regions.length>2?r.regions.length+' 个地区':esc(r.regions.join('、')))+'<span class="statCount"> · '+r.full.filter(f=>f.hold!=null).length+' 只</span>':
     k==='pos'||k==='neg'?distribution(r)[k==='pos'?0:1]+' 只'+(k==='pos'?'增持':'减持'):note;
-  return `<div class="stat stat-${k}" style="--accent:${fg}">${k==='total'?ribbon():''}<div class="label" title="${k==='month'?'与上月最后一条记录的持仓之差，首次记录所在月以初始持仓为基数':note}"><span class="stamp" style="color:${fg};background:${bg}">${ico(ic,16)}</span>${title}</div><div class="number ${signed?cl(n):''}" style="--digits:${text.length}" title="${n==null?'未披露':digits(n)+(k==='share3'?'%':' '+asset)}"><b>${text}</b>${k==='share3'?'':`<span class="unit">${asset}</span>`}</div><div class="statfoot">${ratio0!=null?`<span class="chip ${cl(ratio0)}">${pct(ratio0,true)}</span>`:''}<span class="${ratio0!=null?'desk':''}">${sub}</span>${n==null?'':spark(ds,k==='total'?'#f5f4ff':col,'m'+j)}</div></div>`
+  return `<div class="stat stat-${k}"><div class="label" title="${k==='month'?'与上月最后一条记录的持仓之差，首次记录所在月以初始持仓为基数':note}">${title}</div><div class="number ${signed?cl(n):''}" style="--digits:${text.length}" title="${n==null?'未披露':digits(n)+(k==='share3'?'%':' '+asset)}"><b>${text}</b>${k==='share3'?'':`<span class="unit">${asset}</span>`}</div><div class="statfoot">${ratio0!=null?`<span class="chip ${cl(ratio0)}">${pct(ratio0,true)}</span>`:''}<span class="${ratio0!=null?'desk':''}">${sub}</span></div></div>`
  }).join('')}</section>`
 }
 function fullChanges(r,id,n){
@@ -959,7 +961,7 @@ function chartBox(title){
  const p=panelPref();
  return `<section class="panel chartbox"><div class="between panelHead"><div class="graph-title"><h2>${title}</h2></div>${periodTabs()}</div>
  <div class="row legend"><span class="key"><i class="dash"></i>${page===2?'基金持仓':'总持仓'} (${asset})</span><span class="key"><i style="background:${POS}"></i>净增持</span><span class="key"><i style="background:${NEG}"></i>净减持</span>
- <div class="maSet">${[7,20].map(n=>`<button type="button" data-do="ma" data-v="${n}" aria-pressed="${p.ma.includes(n)}" title="最近 ${n} 条完整持仓均值" style="--line:${n===7?'#e59a39':'#3299c8'}"><span></span>MA${n}</button>`).join('')}</div></div>
+ <div class="maSet">${[7,20].map(n=>`<button type="button" data-do="ma" data-v="${n}" aria-pressed="${p.ma.includes(n)}" title="最近 ${n} 条完整持仓均值" style="--line:${n===7?'#b08245':'#528e8b'}"><span></span>MA${n}</button>`).join('')}</div></div>
  <div class="graph" id="graph" tabindex="0" aria-label="趋势图，点选日期查看数据，方向键移动，回车确认"></div>${chartSummary()}</section>`
 }
 function fundList(){
@@ -999,7 +1001,7 @@ function maLines(data,x,y){
  return panelPref().ma.map(k=>{
   let path='',connect=false;
   data.forEach((d,i)=>{let v=d.ma[k];if(v==null)connect=false;else{path+=(connect?'L':'M')+x(i).toFixed(2)+' '+y(v).toFixed(2);connect=true}});
-  return path?`<path d="${path}" stroke="${k===7?'#e59a39':'#3299c8'}" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" fill="none" opacity=".88"/>`:''
+  return path?`<path d="${path}" stroke="${k===7?'#b08245':'#528e8b'}" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" fill="none" opacity=".88"/>`:''
  }).join('')
 }
 function panelEvents(action,v,i){
@@ -1456,7 +1458,7 @@ function labPlot(container,points,opts={}){
  const box=container,n=points.length,w=box.clientWidth,h=box.clientHeight;
  box.classList.add('labPlot');
  const label=String(opts.label||'统计值'),unit=String(opts.unit||'');
- const color=/^#(?:[\da-f]{3}|[\da-f]{6})$/i.test(opts.color)?opts.color:'#635bdb';
+ const color=/^#(?:[\da-f]{3}|[\da-f]{6})$/i.test(opts.color)?opts.color:'#315f82';
  const bar=opts.kind==='bar',area=opts.kind==='area';
  const dp=Number.isInteger(opts.dp)?Math.max(0,Math.min(20,opts.dp)):2;
  const px=(w<450?11.5:12)*scale(),has=Number.isFinite;
@@ -1510,7 +1512,7 @@ function labPlot(container,points,opts={}){
  const width=right-left,height=bottom-top;
  const stride=width/Math.max(1,bar?n:n-1),origin=left+(bar||n===1?stride/2:0);
  const x=i=>origin+stride*i,y=v=>top+(max-v)/(max-min)*height;
- const baseline=y(limit(0,min,max)),pos='#12a787',neg='#eb586d';
+ const baseline=y(limit(0,min,max)),pos='#209678',neg='#d75a6a';
  const dateOf=i=>String(points[i].date||'');
  const stamp=i=>{
   const p=points[i],d=dateOf(i);
@@ -1520,7 +1522,7 @@ function labPlot(container,points,opts={}){
  };
  let svg='<svg class="labPlotCanvas" viewBox="0 0 '+w+' '+h+'" aria-hidden="true">';
  const gradient=(key,fill,a,b,flip=false)=>'<linearGradient id="'+paintId+key+'" x1="0" x2="0" y1="'+(flip?'1':'0')+'" y2="'+(flip?'0':'1')+'"><stop offset="0" stop-color="'+fill+'" stop-opacity="'+a+'"/><stop offset="1" stop-color="'+fill+'" stop-opacity="'+b+'"/></linearGradient>';
- svg+='<defs>'+gradient('Area',color,.22,.012)+gradient('Up',pos,1,.75)+gradient('Down',neg,1,.76,true)+'</defs>';
+ svg+='<defs>'+gradient('Area',color,.1,.012)+'</defs>';
  svg+='<text class="labPlotMark" x="'+c((left+right)/2)+'" y="'+c((top+bottom)/2)+'" text-anchor="middle" dominant-baseline="central" style="font-size:'+c(Math.min(width*.138,height*.46))+'px">@PhyrexNi</text>';
  for(const tick of ticks){
   const py=y(tick.v),size=tick.s.length*axisFont*.59>left-10?' textLength="'+c(left-10)+'" lengthAdjust="spacingAndGlyphs"':'';
@@ -1546,7 +1548,7 @@ function labPlot(container,points,opts={}){
   points.forEach((p,i)=>{
    if(!has(p.y))return;
    const py=y(p.y/factor),bh=Math.max(1.25,Math.abs(py-baseline)),up=p.y>=0;
-   const fill=p.y===0?'#a0a9bf':'url(#'+paintId+(up?'Up':'Down')+')';
+   const fill=p.y===0?'#a0a9bf':up?pos:neg;
    svg+=rectangle(x(i)-bw/2,up?baseline-bh:baseline,bw,bh,Math.min(3,bw/5,bh/3),fill)
   })
  }else{
@@ -1613,20 +1615,15 @@ function labPlot(container,points,opts={}){
 }
 
 
-function ribbon(){
- let lines='';
- for(let i=0;i<32;i++){
-  const path=`M${113+i*2} 172 C${146+i*2} ${101-i*1.92} ${237-i*1.15} ${138-i*3.1} 276 ${63+i*.65} S332 ${16+i*1.8} 370 ${-29+i*3}`;
-  lines+=`<path d="${path}" opacity="${(.085+.165*Math.sin(i/31*Math.PI)).toFixed(3)}"/>`
- }
- return `<svg class="ribbon" viewBox="0 0 340 165" preserveAspectRatio="none" fill="none" stroke="white" stroke-width=".8" aria-hidden="true">${lines}</svg>`
-}
 function renderToolbar(){
+ const gh=$('#actions [data-do="share"]');
+ if(gh&&!onPages()){gh.title="复制 GitHub 看板地址";gh.setAttribute("aria-label",gh.title);gh.innerHTML=ico('copy',17)+'<span class="desk">GitHub</span>'}
+ 
  if(page===3){
   const e=$('#actions [data-do="share"]');
   if(e){
    if(labCfg.custom)e.remove();
-   else{e.title='复制分析链接';e.setAttribute('aria-label','复制分析链接')}
+   else if(onPages()){e.title='复制分析链接';e.setAttribute('aria-label','复制分析链接')}
   }
   const dl=$('#actions [data-do="export"]');
   if(dl){dl.title='导出分析结果';dl.setAttribute('aria-label','导出分析结果');dl.innerHTML=ico('download',17)+'<span>导出<span class="actsMobile">分析</span></span>'}
@@ -1732,7 +1729,7 @@ function labV(v,signed=true){return `<span class="${signed?cl(v):''}" title="${d
 function labDraw(){
  const node=$('#labGraph');if(!node||!labOutput)return;
  const c=labCfg;
- labPlot(node,labOutput.points,{kind:c.kind,label:labLabel(),dp:panelPref().dp,unit:labUnit(),color:'#6056df',onPick:(p,i)=>{
+ labPlot(node,labOutput.points,{kind:c.kind,label:labLabel(),dp:panelPref().dp,unit:labUnit(),color:'#315f82',onPick:(p,i)=>{
   labChosen=i;labPaging=Math.max(0,Math.floor(labSorted().findIndex(r=>r.i===i)/12));labTable();const el=$('#labTable');
   el.scrollIntoView({block:'nearest',behavior:'smooth'})
  }})

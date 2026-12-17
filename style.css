@@ -1428,3 +1428,136 @@ dialog{border-radius:12px;box-shadow:0 10px 36px #0b21351f}
  .fxCell>span:first-child{font-size:.74rem}
 }
 
+
+/* Fund contribution, measured against the previous set of record days. */
+#main #fx-review{padding:1.12rem var(--inset) .86rem;min-width:0;margin-top:var(--g);scroll-margin-top:1rem}
+#fx-review,.rvMini{container:rv / inline-size}
+.rvMini>.fxHead>span,.rvCaption,.rvShare,.rvRow small,.rvDialog>p,.rvStats small,.rvChartHead,.rvExt,.rvCompare,.rvNote,.rvEmpty{font-weight:400;color:var(--sub);font-size:.79rem;line-height:1.55}
+.rvTools,.rvPeriod,.rvCaption,.rvCompare,.rvFund,.rvChartHead,.rvExt>div,.rvAxis{display:flex;gap:.7rem;align-items:center}
+.rvTools,.rvPeriod,.rvCaption,.rvCompare,.rvChartHead,.rvExt>div{flex-wrap:wrap}
+.rvPeriod,.rvChartHead,.rvAxis{justify-content:space-between}
+.rvCaption,.rvCompare{gap:.25rem 1.1rem}
+.rvPeriod{margin:.65rem 0 .89rem;gap:.4rem .94rem}
+.rvCompare b{font-size:calc(.86rem * var(--values,1));font-weight:600;white-space:nowrap}
+.rvNote{padding:.58rem .8rem;background:#faf7f0;color:#875d25;border-radius:6px;margin:.64rem 0}
+.rvEmpty{padding:1.55rem 0;text-align:center}
+.rvLabels,.rvRow{
+ display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1.2fr) minmax(0,.74fr) repeat(3,minmax(0,1.31fr)) 16px;
+ align-items:center;text-align:right;gap:1.15rem;width:100%;padding:0 .24rem
+}
+.rvLabels{font-size:.77rem;color:var(--sub);padding-block:.54rem;background:#f7f9fb;border-radius:5px}
+.rvLabels>span:first-child{text-align:left;padding-left:.46rem}
+.rvRows .rvRow{min-height:3.5rem;padding-block:.5rem;font-weight:400;font-size:.875rem;border-radius:0;text-align:right;transition:background .12s}
+.rvRows .rvRow:hover{background:#f7fafc;color:var(--ink)}
+.rvRow+.rvRow{border-top:1px solid var(--border)}
+.rvRow span,.rvRow b,.rvRow small{min-width:0}.rvFund .logo svg{max-width:85%}.rvRow .rvFund b{overflow:hidden;text-overflow:ellipsis}
+.rvRow b,.rvStats b{display:block;font-size:calc(.92rem * var(--values,1));line-height:1.45;font-weight:600;white-space:nowrap;letter-spacing:-.014em}
+.rvRow small{display:block;font-size:calc(.746rem * var(--values,1));white-space:nowrap}
+.rvRow em{display:none}
+.rvFund{gap:.68rem;text-align:left}
+.rvFund .logo{display:grid;place-items:center;color:white;font-weight:650;line-height:1;flex:none;width:1.83rem;height:1.83rem;border-radius:50%;font-size:.95rem}
+.rvFund b{font-size:.9rem}
+.rvFund small{font-size:.755rem;text-overflow:ellipsis;overflow:hidden}
+.rvBar{position:relative;background:linear-gradient(to right,transparent 0%,transparent calc(50% - .5px),#ced8df calc(50% - .5px),#ced8df calc(50% + .5px),transparent calc(50% + .5px));height:1.6rem}
+.rvBar:before,.rvBar i{display:block;position:absolute;top:calc(50% - 3px);height:6px;border-radius:2px}
+.rvBar:before{content:"";top:calc(50% - .5px);width:100%;height:1px;background:#edf1f5}
+.rvBar i{background:currentColor;opacity:.86}
+.rvShare{font-size:calc(.84rem * var(--values,1))}
+.rvShare>span{display:none}
+.rvThen b,.rvDiff b{font-size:calc(.87rem * var(--values,1));font-weight:500}
+.rvThen b{color:var(--sub)}.rvThen small{font-size:.71rem}
+.rvRow>svg{color:#8b9aa5}
+#fx-review>.fxBottom{margin-top:.28rem;padding-top:.71rem}
+.rvMini .rvRow{grid-template-columns:minmax(0,1fr) minmax(0,1.1fr) minmax(0,.74fr) minmax(0,1.35fr)}
+.rvMini .fxWidgetFoot{margin-top:.2rem}
+.rvMini .rvCompare{font-size:.76rem}
+.rvMini .rvCompare b{font-size:min(4.5cqw,calc(.83rem * var(--values,1)))}.rvMini .rvRow .rvShare{line-height:1.35;white-space:nowrap}
+.hm23Info>.rvJump,.rvBack{color:var(--main);font-size:.81rem;gap:.18rem;min-height:1.8rem;grid-column:1/-1}
+.hm23Info>.rvJump:hover,.rvBack:hover{text-decoration:underline}
+.rankFoot{flex-wrap:wrap;gap:.38rem}
+.rankFoot .rvRankLinks{display:flex;align-items:center;gap:.8rem}
+dialog.rvModal{width:46rem}
+.rvDialog{margin-top:.7rem}
+.rvDialog>.rvCaption{margin-top:.25rem}
+.rvDialog>p{overflow-wrap:anywhere}
+.rvStats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin:1rem 0;gap:.93rem;padding-block:.87rem;border-block:1px solid var(--border)}
+.rvStats small{display:block;overflow-wrap:anywhere}
+.rvStats b{font-size:calc(1rem * var(--values,1));margin:.3rem 0}
+#rvChart{height:clamp(150px,25vh,226px);margin:.9rem 0 1.1rem}
+.rvExt{margin-top:.65rem}
+.rvExt>div{padding:.41rem 0;gap:.24rem .94rem}
+.rvExt>div>span:first-child{margin-right:auto}
+.rvExt b{font-size:calc(.86rem * var(--values,1));font-weight:560}
+.rvDialog .fxBottom>span{display:flex;gap:.5rem;align-items:center;flex-wrap:wrap}
+.rvDialog .fxBottom .valuation{font-size:calc(.88rem * var(--values,1));font-weight:600;line-height:1.4;margin:0}
+@container rv (width < 65rem){
+ .rvRow,.rvLabels{gap:.65rem;grid-template-columns:minmax(0,1fr) minmax(0,.7fr) minmax(0,.65fr) repeat(3,minmax(0,1.27fr)) 12px}
+ .rvFund{gap:.44rem}
+ .rvAxis{gap:.1rem}
+}
+@container rv (width < 53rem){
+ .rvRow,.rvLabels{grid-template-columns:minmax(0,1fr) repeat(3,minmax(0,1.28fr)) 12px}
+ .rvLabels>:nth-child(3),.rvLabels>.rvAxis,.rvRow>.rvBar,.rvRow>.rvShare{display:none}
+ .rvMini .rvRow{grid-template-columns:minmax(0,1fr) minmax(0,1.1fr) minmax(0,.8fr) minmax(0,1.46fr)}
+ .rvMini .rvBar,.rvMini .rvShare{display:block}
+ .rvFund .logo{width:1.6rem;height:1.6rem}
+}
+@container rv (width < 42rem){
+ .rvHead{gap:.45rem}
+ .rvPeriod{margin:.65rem 0}
+ .rvCaption,.rvCompare{gap:.22rem .74rem}
+ .rvCompare{width:100%;justify-content:space-between;border-top:1px solid var(--border);padding-top:.55rem}
+ .rvLabels,.rvRow>svg{display:none}
+ .rvRows .rvRow{grid-template-columns:1fr 1fr;gap:.24rem .9rem;padding:.72rem 0}
+ .rvRows .rvRow:first-child{border-top:1px solid var(--border)}
+ .rvRow>.rvNow{grid-column:2;grid-row:1}
+ .rvRow .rvNow b{font-size:min(4.8cqw,calc(1rem * var(--values,1)))}
+ .rvThen,.rvDiff{font-size:.75rem;color:var(--sub)}
+ .rvRow em{display:block;font-style:normal;font-size:.716rem}
+ .rvRow .rvThen,.rvRow .rvThen b{text-align:left}
+ .rvRow .rvBar{display:block;grid-column:1;grid-row:2;height:1.04rem}
+ .rvRow .rvShare{display:block;font-size:min(3.85cqw,.77rem);grid-column:2;grid-row:2}
+ .rvShare>span{display:inline}
+ .rvShare>span:not(:empty):after{content:'占比'}
+ .rvFund .logo{width:1.8rem;height:1.8rem}
+ .rvMini .rvRows .rvRow{grid-template-columns:minmax(0,.94fr) minmax(0,1.16fr)}
+ .rvMini .rvPeriod{margin-bottom:.5rem}
+ .rvMini>.rvPeriod .rvCaption,.rvMini>.rvPeriod .rvCompare{font-size:.73rem}
+ .rvMini .rvRows .rvRow{gap:.08rem .75rem}
+}
+@container rv (width < 29rem){
+ .rvTools{width:100%;justify-content:space-between;gap:.45rem}
+ .rvTools>.field{min-width:0;max-width:52%;font-size:.81rem}
+ .rvTools>.duoTabs button{padding:0 .6rem;font-size:.78rem}
+ .rvCaption,.rvCompare{font-size:.76rem}
+ .rvCaption>span:last-child{font-size:.73rem}
+ .rvRow .rvFund b{font-size:min(.93rem,4.4cqw)}
+ .rvFund .logo{width:1.6rem;height:1.6rem}
+ .rvRow .rvFund small{font-size:min(.75rem,3.8cqw)}
+ .rvRow .rvThen b,.rvRow .rvDiff b{font-size:min(4.46cqw,calc(.86rem * var(--values,1)))}
+}
+@media(max-width:760px){
+ #main #fx-review{padding:1rem .84rem}
+ .fxRange .duoTabs button{padding-inline:.25rem;font-size:min(3.45vw,.81rem)}
+ .rvStats{grid-template-columns:1fr;gap:.74rem}
+ .rvStats>div{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:.66rem;text-align:right;align-items:baseline}
+ .rvStats small:last-child{grid-column:2}
+ .rvStats b{margin:0}
+ .rvExt>div{gap:.24rem .46rem}
+ .rvExt b{min-width:100%;text-align:right}
+ .rvChartHead .duoTabs button{min-height:30px}
+}
+@media(max-width:435px){
+ .fxPage .fxRange .duoTabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+ .fxPage .fxRange .duoTabs button{font-size:.81rem}
+}
+
+
+@container rv (width < 24rem){
+ .rvHead>.rvTools>.field{padding-left:.44rem;padding-right:1.6rem}
+}
+@container rv (width < 18rem){
+ .rvFund .logo{display:none}
+ .rvRow .rvNow b,.rvRow .rvThen b,.rvRow .rvDiff b{font-size:clamp(.65rem,4.15cqw,.87rem)}
+ .rvMini .rvRows .rvRow{grid-template-columns:minmax(0,.72fr) minmax(0,1.25fr)}
+}

@@ -833,7 +833,7 @@ function excelBook(kind){
  const rows=kind==='day'?[current]:S().all;
  saveSheet(kind==='day'?fileTag()+'_持仓':'现货ETF历史_'+S().end,[readRows('summary',rows),readRows('detail',rows)])
 }
-const githubHome='https://github.com/nisen0808-web/btc-dual-planner/blob/spot-etf/README.md';
+const githubHome='https://nisen0808-web.github.io/btc-dual-planner/';
 function onPages(){return location.hostname==='nisen0808-web.github.io'&&location.pathname.startsWith('/btc-dual-planner/')}
 function screenURL(){
  if(onPages())return location.origin+location.pathname+location.hash;

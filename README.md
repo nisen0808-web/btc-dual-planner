@@ -1,5 +1,7 @@
 # Phyrex · BTC 与 ETH 现货 ETF
 
+**[打开互动看板](https://nisen0808-web.github.io/btc-dual-planner/)** · [BTC 历史查询](https://nisen0808-web.github.io/btc-dual-planner/#asset=BTC&page=1) · [ETH 历史查询](https://nisen0808-web.github.io/btc-dual-planner/#asset=ETH&page=1) · [自定义分析](https://nisen0808-web.github.io/btc-dual-planner/#page=3)
+
 持仓和增减量均按币种的枚数统计，日期采用纽约时间。
 
 | 币种 | 日期 | 总持仓 | 当日净变化 | 近 7 条 | 月内变化 | 年内变化 |
@@ -61,7 +63,7 @@
 
 ## 自定义分析
 
-下载 [Phyrex-ETF.html](https://github.com/nisen0808-web/btc-dual-planner/raw/refs/heads/spot-etf/Phyrex-ETF.html)，用浏览器打开即可使用互动版。在「自定义分析」中可组合多只基金，按日、周、月查看持仓、累计净变化或滚动均值，结果可导出为 Excel。
+打开[在线分析](https://nisen0808-web.github.io/btc-dual-planner/#page=3)，可组合多只基金，按日、周、月查看持仓、累计净变化或滚动均值，结果可导出为 Excel。
 
 也可直接粘贴 Excel 里的「日期、数值」两列或「日期、持仓、净变化」三列。导入的自定义数据只在当前页面计算，刷新后清除。
 

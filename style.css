@@ -874,3 +874,122 @@ dialog{border-radius:12px;box-shadow:0 10px 36px #0b21351f}
  .duoToken{margin-bottom:.28rem}
 }
 @media(max-width:760px){.duoCaption>span:last-child{font-size:min(3.42vw,.78rem)}}
+
+/* USDT closes on an independent right-hand scale, quantity on the left. */
+.chartbox{--historical-price:#b85b24}
+.chartbox .legend{column-gap:clamp(9px,1.05vw,17px);row-gap:6px}
+.chartbox .maSet{min-width:0;max-width:100%;flex-wrap:wrap;column-gap:4px;row-gap:3px}
+.chartbox .maSet button{background:transparent;padding:5px;line-height:1.38;font-size:.77rem}
+.chartbox .maSet button[aria-pressed=true]{background:#f3f6f8}
+.chartbox .maSet #priceCurve{--line:var(--historical-price);gap:5px}
+.chartbox #priceCurve[aria-pressed=true]{color:#924318}
+.chartbox #priceCurve small{color:var(--sub);font-size:.72rem}
+.chartbox #priceCurve small:empty{display:none}
+#main .graph text.priceAxis{fill:#9a501f}
+.chartbox .graph .priceStroke{stroke:var(--historical-price);stroke-linecap:round;stroke-linejoin:round;fill:none}
+.chartbox .graph .priceMark{stroke:white;stroke-width:1.5;fill:var(--historical-price)}
+.chartbox .graph .priceTip{color:#ffd5a8;white-space:nowrap;letter-spacing:0}
+.chartbox .graph .tip{min-width:min(98%,14.8rem);max-width:98%;padding:.65rem .78rem}
+.chartbox .graph .tip .between{flex-wrap:wrap;gap:0 .5rem;line-height:1.5}
+@media(max-width:520px){
+ .chartbox .maSet{margin-left:0;justify-content:flex-start;column-gap:3px}
+ .chartbox .maSet button{font-size:min(.78rem,3.5vw);padding-inline:4px}
+ .chartbox .graph .tip{font-size:min(.8rem,3.85vw)}
+}
+@container tile (max-width:340px){
+ .chartbox .maSet{margin-left:0;gap:4px 2px}
+ .chartbox .maSet button{font-size:min(.77rem,3.52cqw);padding-inline:4px}
+ .chartbox .maSet button span{width:12px}
+}
+
+/* A quiet quote row above the holdings; values use the reader's type settings. */
+.quoteStrip,.quoteList,.quoteSource,.quoteStrip button,.wallControls,.wallControls a,.marketPrices{display:flex;align-items:center}
+.quoteStrip{gap:.36rem 1.15rem;justify-content:space-between;flex-wrap:wrap;line-height:1.4;margin:-.28rem 0 .84rem;color:var(--sub);font-size:.81rem}
+.quoteList,.quoteSource{gap:.86rem;flex-wrap:wrap}
+.quoteList b{color:var(--ink);font-weight:600;letter-spacing:.005em}
+.quoteItem{white-space:nowrap}
+.quoteItem span{font-weight:550;color:#4e6171;margin-right:.1em}
+.quoteSource{font-size:.76rem;gap:.65rem}
+.quoteSource button{padding:4px 1px;gap:4px;font:inherit;white-space:nowrap;color:var(--main)}
+.quoteSource button:hover,.wallText:hover{text-decoration:underline}
+.quoteSource button:disabled{opacity:.55}
+.duo .quoteStrip{margin:.75rem 0 .22rem;padding-bottom:.52rem;border-bottom:1px solid var(--border)}
+.valuation{display:block;min-width:0;white-space:nowrap;font-variant-numeric:tabular-nums;font-style:normal;letter-spacing:0}
+.cashSmall{margin-top:.18rem;font-size:calc(.74rem * var(--values));font-weight:450;line-height:1.36;color:#5f7181}
+.moneyPair{display:inline-block;min-width:0;max-width:100%;vertical-align:top;text-align:right;line-height:1.3}
+.moneyPair .cashSmall,.rankCash .cashSmall,td .cashSmall{font-size:calc(.715rem * var(--values))}
+.rankCash{min-width:0;text-align:right;line-height:1.25}
+.rankCash .cashSmall{margin-top:.12rem}
+#main .tile-rank .rankLine{grid-template-columns:minmax(72px,29%) minmax(0,1fr) minmax(0,42%)}
+#main .customStats .stat .number{margin-bottom:.32rem}
+#main .customStats .stat .cashSmall{margin:0 0 .42rem;color:#526778;font-size:calc(.89rem * var(--values));line-height:1.3}
+#main .customStats .statfoot{margin-top:auto}
+.labKpi .cashSmall{margin:-.13rem 0 .28rem}
+.duoVal .cashColumn{font-size:calc(1.02 * var(--duoSize));letter-spacing:-.018em;line-height:1.4;font-weight:610}
+.duoVal .cashSmall{font-size:calc(.77 * var(--duoSize))}
+.duoVal>span,.duoVal>em,.rankCash>.valuation,.stat>.valuation{white-space:nowrap}
+.duoBreak .between b,.detailRow b{text-align:right}
+.chartbox .tip .cashSmall{color:#dbe3ed;font-size:.72rem}
+.chartFoot .moneyPair{vertical-align:top}
+.intervalStat .moneyPair,.dateLink .moneyPair{text-align:inherit}
+@container (width > 56rem){
+ .duoLabels,.duoAsset{grid-template-columns:.68fr 1.27fr 1.4fr .93fr 1.32fr 1.75fr .93fr;column-gap:clamp(7px,.95cqw,18px)}
+ .duoAsset{padding-block:.9rem}
+}
+@container(min-width:38rem) and (max-width:56rem){
+ .duoAsset .duoVal{row-gap:0}
+ .duoVal .valuation{grid-column:2;text-align:right}
+ .duoVal .cashSmall{margin-top:.08rem}
+}
+@container(max-width:56rem){
+ .duoVal .cashColumn{font-size:calc(.96 * var(--duoSize))}
+}
+@container tile (max-width:355px){
+ #main .tile-rank .rankLine{grid-template-columns:minmax(69px,29%) minmax(0,1fr) minmax(0,48%)}
+ .rankCash .cashSmall{font-size:min(.74rem,3.8cqw)}
+}
+@media(max-width:760px){
+ .quoteStrip{font-size:.78rem;margin:.18rem 0 .66rem;gap:.22rem}
+ .quoteList{gap:.65rem}
+ .quoteSource{font-size:.71rem;gap:.48rem}
+ .quoteSource button{padding:3px 0}
+ .quoteSource svg{width:14px;height:14px}
+ .quoteSource span{margin-right:auto}
+ .quoteStrip>.quoteSource{flex:1 0 100%}
+ .duo .quoteStrip{margin:.6rem 0 0}
+ #main .customStats .stat .cashSmall{margin-bottom:.35rem;font-size:calc(.8rem * var(--values))}
+}
+@media(max-width:500px){
+ .quoteList,.quoteSource{width:100%;justify-content:space-between;gap:.3rem;font-size:min(.78rem,3.35vw)}
+ .quoteSource{font-size:min(.725rem,3.01vw)}
+ .quoteItem span{margin:0}
+ .quoteSource button{gap:2px}
+ .quoteSource button[aria-label="估值说明"] svg{display:none}
+ .duoVal .cashSmall{font-size:calc(.72 * var(--duoSize))}
+}
+.wallIntro,.wallEmpty,#wallItems{color:var(--sub);font-size:.88rem;line-height:1.75}
+.wallIntro{margin:.85rem 0}
+.wallControls,.marketPrices{gap:.85rem;flex-wrap:wrap;margin:1rem 0;font-size:.85rem}
+.wallControls a{text-decoration:none}
+.wallControls .btn{display:inline-flex;justify-content:center;gap:7px}
+.wallControls .plain{margin-left:auto;gap:5px;display:inline-flex;align-items:center;font:inherit}
+.wallText,.wallControls .plain{color:var(--main);font-weight:550}
+#wallItems{border-top:1px solid var(--border);padding:.35rem 0}
+#wallItems article{padding:.82rem 0;border-bottom:1px solid var(--border)}
+#wallItems article>div{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:.45rem;overflow-wrap:anywhere}
+#wallItems article b{color:var(--ink)}
+#wallItems article a,.wallTime{font-size:.76rem;color:var(--sub)}
+#wallItems p{white-space:pre-wrap;overflow-wrap:anywhere;color:var(--ink);margin:.35rem 0 .15rem}
+.wallEmpty{margin:1rem 0}
+@media(max-width:480px){
+ .wallControls{gap:.58rem;font-size:.79rem}
+ .wallControls .btn{padding-inline:9px;font-size:.8rem}
+ .wallControls .btn svg{display:none}
+ .wallControls .plain{padding:0}
+}
+.chartbox .tip .tipCash{color:#dbe3ed;font-size:.72rem;margin-top:0}
+.chartbox .tip .tipCash .cashSmall{margin-top:0}
+.phyMonth .pmReadout{align-items:baseline}
+.phyMonth .pmReadout .cashSmall{font-size:.72rem;margin-top:0}
+.phyMonth .pmSum .cashSmall{margin-top:.15rem}
+

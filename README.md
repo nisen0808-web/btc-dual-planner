@@ -1,6 +1,6 @@
 # Phyrex · BTC 与 ETH 现货 ETF
 
-**[打开互动看板](https://nisen0808-web.github.io/btc-dual-planner/)** · [BTC 历史查询](https://nisen0808-web.github.io/btc-dual-planner/#asset=BTC&page=1) · [ETH 历史查询](https://nisen0808-web.github.io/btc-dual-planner/#asset=ETH&page=1) · [自定义分析](https://nisen0808-web.github.io/btc-dual-planner/#page=3)
+**[打开互动看板](https://nisen0808-web.github.io/btc-dual-planner/)** · **[BTC 与 ETH 对比](https://nisen0808-web.github.io/btc-dual-planner/#page=4)** · [BTC 历史查询](https://nisen0808-web.github.io/btc-dual-planner/#asset=BTC&page=1) · [ETH 历史查询](https://nisen0808-web.github.io/btc-dual-planner/#asset=ETH&page=1) · [自定义分析](https://nisen0808-web.github.io/btc-dual-planner/#page=3)
 
 持仓和增减量均按币种的枚数统计，日期采用纽约时间。
 
@@ -54,6 +54,16 @@
 | 03179/09179 | 嘉实ETH现货ETF | 香港 | 2,300.92 | +110.68 |
 
 </details>
+
+## BTC 与 ETH 对比
+
+[美国现货 ETF](https://nisen0808-web.github.io/btc-dual-planner/#page=4) · [原表汇总](https://nisen0808-web.github.io/btc-dual-planner/#page=4&scope=source) · [贝莱德](https://nisen0808-web.github.io/btc-dual-planner/#page=4&scope=blackrock) · [富达](https://nisen0808-web.github.io/btc-dual-planner/#page=4&scope=fidelity) · [灰度](https://nisen0808-web.github.io/btc-dual-planner/#page=4&scope=grayscale)
+
+默认显示截至最新记录的 30 个自然日，可自选起止日期和机构。美国基金及机构按披露的产品明细汇总，例如贝莱德比较 IBIT 与 ETHA、ETHB 合计。选择「原表汇总」时，各表的统计地区可能不同。
+
+- 持仓与每日净变化按各自的币种计量。区间变化率用期末持仓与所选区间前最后一个共同记录日的持仓计算。无更早配对时取区间首日作基准。每日净变化率为各自的披露日变除以前次持仓。
+- 按纽约日期配对，只统计两边均有持仓的日期。同日多列取末列，未标日期的记录排除，不补缺。方向统计中的同向比例排除任一方净变化为零或缺失的日期。日变相关系数为有效的每日净变化率的皮尔逊相关系数，至少需要 3 对有效值及非零方差。
+- 点击趋势图查看指定日期，按增减方向筛选明细。分享链接会保留日期区间、机构、指标和方向，Excel 包含区间统计、逐日对比、方向分布和口径说明。
 
 ## 统计口径
 

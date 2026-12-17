@@ -1,6 +1,6 @@
 # BTC 现货 ETF 逐日持仓
 
-[打开 BTC 互动看板](https://nisen0808-web.github.io/btc-dual-planner/#asset=BTC) · [返回总览](../README.md) · [查看 ETH 历史](ETH.md) · [下载单文件互动版](https://github.com/nisen0808-web/btc-dual-planner/raw/refs/heads/spot-etf/Phyrex-ETF.html)
+[打开 BTC 互动看板](https://nisen0808-web.github.io/btc-dual-planner/#asset=BTC) · [返回总览](../README.md) · [BTC 与 ETH 对比](https://nisen0808-web.github.io/btc-dual-planner/#page=4) · [查看 ETH 历史](ETH.md) · [下载单文件互动版](https://github.com/nisen0808-web/btc-dual-planner/raw/refs/heads/spot-etf/Phyrex-ETF.html)
 
 2024-01-10 至 2026-12-16 · 739 条带日期记录 · 纽约时间 · 数量单位为 BTC。
 
@@ -941,4 +941,4 @@
 | --- | ---: | ---: |
 | AHP | 1,288,641.24 | +820.42 |
 
-[打开 BTC 互动看板](https://nisen0808-web.github.io/btc-dual-planner/#asset=BTC) · [返回总览](../README.md) · [下载单文件互动版](https://github.com/nisen0808-web/btc-dual-planner/raw/refs/heads/spot-etf/Phyrex-ETF.html)
+[打开 BTC 互动看板](https://nisen0808-web.github.io/btc-dual-planner/#asset=BTC) · [返回总览](../README.md) · [BTC 与 ETH 对比](https://nisen0808-web.github.io/btc-dual-planner/#page=4) · [下载单文件互动版](https://github.com/nisen0808-web/btc-dual-planner/raw/refs/heads/spot-etf/Phyrex-ETF.html)

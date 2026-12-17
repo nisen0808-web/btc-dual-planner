@@ -21,7 +21,7 @@ const paths={
  more:'M5 12h.2m6.8 0h.2m6.8 0h.2',close:'M6 6l12 12M6 18 18 6', lock:'M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0v3m-4 5v2'};
 const ico=(i,size=18)=>`<svg aria-hidden="true" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="${paths[i]}"/></svg>`;
 function coin(k){return `<svg class="coin" viewBox="0 0 32 32" aria-hidden="true">${k=='BTC'?'<circle cx="16" cy="16" r="16" fill="#F69A1A"/><path fill="white" transform="rotate(14 16 16)" d="M9 7.8h4V4.6h2.1v3.2h2V4.6h2.1V8c6.2.8 6.4 6.3 2.7 7.7 4.8 1.2 4 8.3-2.7 8.5v3.2h-2v-3.1h-2.1v3.1H13v-3.1H8.5l.5-2.8h1.6c.7 0 1-.3 1-1v-9c0-.6-.4-1-1.2-1H9zM15.2 10.3v4.4c6.4.2 6.3-4.6 0-4.4Zm0 6.8v4.5c7.6.3 7.7-4.7 0-4.5Z"/>':'<circle cx="16" cy="16" r="16" fill="#657CED"/><path fill="#FFF" d="m16 3 8 13-8 4.7L8 16Zm0 19 8-4.7L16 29 8 17.3Z"/><path fill="#bccaff" d="m16 3 8 13-8 4.7Zm0 19 8-4.7L16 29Z"/><path fill="#8ea1fa" d="m16 12 8 4-8 4.7L8 16Z" opacity=".7"/>'}</svg>`}
-const navs=['持仓总览','历史记录','基金追踪','自定义分析'],PURPLE='#265a84',POS='#209678',NEG='#d75a6a',palette=['#315c7c','#5f879d','#649e96','#a5bbc6','#a9aaa2','#d3dbe1'];
+const navs=['持仓总览','历史记录','基金追踪','自定义分析','<span class="duoLong">BTC / ETH 对比</span><span class="duoShort">双币对比</span>'],PURPLE='#265a84',POS='#209678',NEG='#d75a6a',palette=['#315c7c','#5f879d','#649e96','#a5bbc6','#a9aaa2','#d3dbe1'];
 const aliases={GBTC:'灰度',BTC:'灰度迷你',IBIT:'贝莱德',FBTC:'富达',ARKB:'ARK 21Shares',BITB:'Bitwise',HODL:'VanEck',BRRR:'Valkyrie',BTCO:'景顺银河',EZBC:'富兰克林',DEFI:'Hashdex',MSBT:'摩根士丹利',BTCW:'WisdomTree 美国','BTCW / WBIT':'WisdomTree 全球','3042 / 83042 / 9042':'华夏比特币',BRRAP:'博时 HashKey','03439 / 09439':'嘉实比特币',BTCC:'Purpose','BTCX.B':'CI Galaxy',BTCQ:'3iQ',EBIT:'Evolve',BTCE:'ETC Group',ETHE:'灰度',ETH:'灰度迷你',ETHA:'贝莱德',ETHB:'贝莱德',FETH:'富达',ETHW:'Bitwise',ETHV:'VanEck',EZET:'富兰克林',QETH:'景顺银河',TETH:'21Shares','3046/83046/9046':'华夏 ETH','03009/09009':'博时 HashKey','03179/09179':'嘉实 ETH'};
 const short=f=>Object.hasOwn(aliases,f.code)?aliases[f.code]:f.name;
 
@@ -43,7 +43,7 @@ function paintType(){
 }
 function fitValues(){
  if(!document.documentElement)return;
- const items=$$('.labKpi strong,.labFacts strong,.number > b,.rankLine strong,.watchRow>span:not(.watchFund),.cmpItem strong,.periodFigure,.pairRow .between>:last-child,.statExample strong,.pmSum strong,.ordered b,.intervalStat b,.dateLink>span');
+ const items=$$('.duoVal>span,.duoStats strong,.labKpi strong,.labFacts strong,.number > b,.rankLine strong,.watchRow>span:not(.watchFund),.cmpItem strong,.periodFigure,.pairRow .between>:last-child,.statExample strong,.pmSum strong,.ordered b,.intervalStat b,.dateLink>span');
  items.forEach(x=>x.style.removeProperty('font-size'));
  const changes=[];
  for(const el of items){
@@ -59,7 +59,7 @@ function fitValues(){
  for(const [node,fs] of changes)node.style.fontSize=fs+'px'
 }
 function sizePicker(){
- const sample=`<div class="statExample"><div class="between"><small>${asset} · 总持仓量</small><small>${current.date||'未标日期'}</small></div><strong>${num(current.total)}</strong><div class="row"><small>当日净变化</small>${sign(current.delta)}</div></div>`;
+ const sample=page===4&&duoData?.last?`<div class="statExample"><small>${duoScopes[duo.scope][0]} · ${duoData.last.date}</small><strong>${num(duoData.last.BTC.h)} BTC</strong><strong>${num(duoData.last.ETH.h)} ETH</strong></div>`:`<div class="statExample"><div class="between"><small>${asset} · 总持仓量</small><small>${current.date||'未标日期'}</small></div><strong>${num(current.total)}</strong><div class="row"><small>当日净变化</small>${sign(current.delta)}</div></div>`;
  const slider=(k,label)=>`<div class="fontGroup"><div class="between"><label for="fs-${k}">${label}</label><output id="val-${k}">${typeStyle[k]}%</output></div><div class="fontRail"><button aria-label="缩小${label}" data-step="-5" data-key="${k}">${ico('minus',16)}</button><input type="range" id="fs-${k}" min="85" max="130" step="5" value="${typeStyle[k]}"><button aria-label="放大${label}" data-step="5" data-key="${k}">${ico('plus',16)}</button></div></div>`;
  modal('字体大小',sample+slider('ui','页面字号')+slider('numbers','数据字号')+`<p class="explain">页面字号调整菜单、图表和正文。数据字号可单独放大指标卡和表格里的数字。修改会保存在本浏览器。</p><div class="between fontFoot">${button('fontBase','恢复默认','hist','plain')}${button('close','完成','check','primary')}</div>`,'typography');
  const update=()=>{
@@ -114,12 +114,18 @@ function excelBook(kind){
 const githubHome='https://nisen0808-web.github.io/btc-dual-planner/';
 function onPages(){return location.hostname==='nisen0808-web.github.io'&&location.pathname.startsWith('/btc-dual-planner/')}
 function screenURL(){
+ if(page===4)return githubHome+'#'+duoParams().toString();
  if(onPages())return location.origin+location.pathname+location.hash;
  return githubHome
 }
 async function shareRecord(){
  if(page===3&&labCfg.custom){toast('自定义数据仅供本页使用。');return}
  const url=screenURL();
+ if(page===4){
+  try{await navigator.clipboard.writeText(url);toast('已复制 BTC 与 ETH 对比链接。')}
+  catch{modal('分享 BTC 与 ETH 对比',`<p class="explain">包含对比范围、日期、图表及方向筛选。</p><input class="field sharePath" aria-label="对比链接" readonly value="${esc(url)}">`);$('.sharePath').select()}
+  return
+ }
  try{await navigator.clipboard.writeText(url);toast(!onPages()?'已复制 GitHub 看板地址。':page===3?'已复制分析链接。':'已复制当前日期的链接。')}catch{
   modal(!onPages()?'分享 GitHub 看板':page===3?'分享当前分析':'分享当前日期',`<p class="explain">${onPages()?'链接包括币种、日期、区间和已选的分析条件。':'链接打开 GitHub 数据总览。'}不包含导入数据或个人布局。</p><input class="field sharePath" aria-label="当前日期链接" readonly value="${esc(url)}">`);$('.sharePath').select()
  }
@@ -342,13 +348,14 @@ const S=()=>db[asset],series=()=>S().days,latest=()=>series().at(-1),dateSet=(s)
 function initState(){
  const h=new URLSearchParams(location.hash.slice(1));
  if(h.get('asset')==='ETH')asset='ETH';
- if(['0','1','2','3'].includes(h.get('page')))page=+h.get('page');
+ if(['0','1','2','3','4'].includes(h.get('page')))page=+h.get('page');
  const rec=S().all.find(r=>r.col===h.get('col')&&(r.date||'undated')===h.get('date'));
  current=rec??dateSet(h.get('date')).at(-1)??latest();
  let fund=+h.get('fund');fundId=h.has('fund')&&S().funds[fund]?fund:2;
- if(['0','1','3','6','12'].includes(h.get('range')))period=+h.get('range');if(page===3)labFromParams(h);
+ if(['0','1','3','6','12'].includes(h.get('range')))period=+h.get('range');if(page===3)labFromParams(h);if(page===4){duoRead(h);current=lastOn(duo.to)||current}
 }
 function stateURL(){
+ if(page===4){try{history.replaceState(null,'','#'+duoParams().toString())}catch{}return}
  try{const h=new URLSearchParams({asset,date:current.date||'undated',col:current.col,page,range:period});if(page===2)h.set('fund',fundId);labLinkParams(h);history.replaceState(null,'','#'+h.toString())}catch{}
 }
 let timer;
@@ -532,11 +539,12 @@ function help(){
 }
 function render(){
  const lastOffset=rememberScroll();
- $('#nav').innerHTML=navs.map((n,i)=>`<button data-do="page" data-v="${i}" class="${page===i?'active':''}" ${page===i?'aria-current="page"':''}>${n}</button>`).join('');
+ $('#nav').innerHTML=[0,4,1,2,3].map(i=>`<button data-do="page" data-v="${i}" class="${page===i?'active':''}" ${page===i?'aria-current="page"':''}>${navs[i]}</button>`).join('');
  $('#actions').innerHTML=`<button data-do="font" class="plain fontTrigger" title="字体大小" aria-label="字体大小"><b>Aa</b><span class="desk">字号</span></button><button data-do="help" aria-label="数据说明" class="plain" title="数据说明">${ico('book',18)}<span class="desk">数据说明</span></button><button data-do="share" class="plain" title="复制当前日期链接" aria-label="复制当前日期链接">${ico('copy',18)}<span class="desk">分享</span></button>${button('export','<span>导出<span class="actsMobile">数据</span></span>','download','primary')}`;
- $('#main').innerHTML=heading()+(page===3?labPage():page===0?overview():page===1?historyTable():fundPage());
+ $('#duoChart')?._pairDispose?.();
+ $('#main').innerHTML=page===4?duoPage():heading()+(page===3?labPage():page===0?overview():page===1?historyTable():fundPage());
  $('#foot').innerHTML=`<div>数据整理与维护 <a href="https://x.com/PhyrexNi" target="_blank" rel="noopener noreferrer">@PhyrexNi</a></div><div class="row"><span>数据截至 ${S().end} · 纽约时间</span><button class="sourceBtn" data-do="help">${ico('info',15)}数据说明</button></div>`;$('#foot').className='wrap between';
- document.title=`${asset} · ${current.date||current.col} | Phyrex 现货 ETF 数据库`;stateURL();plot();bindRing();afterRender(lastOffset);viewMount()
+ document.title=page===4?`BTC 与 ETH 对比 · ${duo.to} | Phyrex 现货 ETF 数据库`:`${asset} · ${current.date||current.col} | Phyrex 现货 ETF 数据库`;stateURL();plot();bindRing();afterRender(lastOffset);viewMount()
 }
 function bindRing(){
  const groups=$$('.shares button'),arcs=$$('[data-arc]');if(!groups.length)return;
@@ -607,15 +615,22 @@ document.addEventListener('click',e=>{
  switch(action){
   default:panelEvents(action,v,i);break;
   case 'home':e.preventDefault();moveTo(latest(),0,true);break;
-  case 'page':if(i===3&&page!==3&&!(labCfg?.custom&&labCfg.asset===asset)){labCfg=labDefaults();labCfg.ids=page===2?[fundId]:[];labResetTable()}clearFilters();moveTo(current,i,true);break;
+  case 'page':if(i===4&&page!==4){
+   if(!duo||duoData?.last?.date!==current.date&&duo.to!==current.date){
+     const cfg=new URLSearchParams();if(duo)cfg.set('scope',duo.scope);
+     duoRead(cfg)
+   }
+   current=lastOn(duo.to)||current
+  }
+  if(i===3&&page!==3&&!(labCfg?.custom&&labCfg.asset===asset)){labCfg=labDefaults();labCfg.ids=page===2?[fundId]:[];labResetTable()}clearFilters();moveTo(current,i,true);break;
   case 'font':sizePicker();break;
   case 'interval':analyseRange();break;
   case 'share':shareRecord();break;
   case 'excelDay':excelBook('day');break;
   case 'excelAll':excelBook('all');break;
   case 'excelFilter':excelBook('filter');break;
-  case 'help':help();break;
-  case 'export':if(page===3)labExcel();else exportDialog();break;
+  case 'help':if(page===4)duoAbout();else help();break;
+  case 'export':if(page===4)duoExcel();else if(page===3)labExcel();else exportDialog();break;
   case 'png':poster();break;
   case 'csvDay':case 'csvAll':case 'csvFilter':case 'csvFunds':exportCSV(action);break;
   case 'close':close();pending=null;break;
@@ -1630,7 +1645,7 @@ function renderToolbar(){
  }
 }
 function viewMount(){
- renderToolbar();
+ renderToolbar();if(page===4){labOutput=null;duoMount();return}
  if(page===3){labReport();return}
  labOutput=null;
 }
@@ -1912,6 +1927,434 @@ document.addEventListener('change',e=>{
  labRefresh()
 });
 
+
+// Both series use percentage points on a common axis. A missing observation breaks only its own line.
+function pairPlot(container,rows,opts={}){
+ if(!container)return;
+ const el=container,bar=!!opts.bar,n=rows.length,valid=Number.isFinite;
+ el._pairDispose?.();
+ el.classList.add('pairPlot');
+ const colors={btc:'#bf791e',eth:'#426db4'},keys=['btc','eth'];
+ const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),p=x=>+x.toFixed(2);
+ const safe=s=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
+ const set=(k,v)=>el.setAttribute('aria-'+k,v);
+ let low=0,high=0,any=false;
+ for(const r of rows)for(const k of keys)if(valid(r[k])){
+  any=true;low=Math.min(low,r[k]);high=Math.max(high,r[k])
+ }
+ if(!any){
+  for(const k of ['tabindex','role','aria-label','aria-orientation','aria-valuemin','aria-valuemax','aria-valuenow','aria-valuetext'])el.removeAttribute(k);
+  el.innerHTML='<div class="pairPlotEmpty">这段时间内暂无可比较的数据</div>';return
+ }
+ if(high===low){low=-.01;high=.01}
+ const label=String(opts.label||'持仓变化率');
+ el.tabIndex=0;el.setAttribute('role','slider');set('orientation','horizontal');
+ set('label',label+'，方向键切换日期'+(opts.onPick?'，回车查看当日数据':''));
+ set('valuemin',1);set('valuemax',n);
+ const formats=new Map();
+ function signed(x,min,max){
+  if(Math.abs(x)<1e-12)x=0;
+  const id=min+','+max;
+  if(!formats.has(id))formats.set(id,new Intl.NumberFormat('en-US',{minimumFractionDigits:min,maximumFractionDigits:max,useGrouping:true}));
+  return (x>0?'+':x<0?'−':'')+formats.get(id).format(Math.abs(x))
+ }
+ const rate=(v,unit='%')=>valid(v)?signed(v,2,v&&Math.abs(v)<1e-3?6:4)+unit:'—';
+ const dot=(x,y,color,r)=>'<circle cx="'+p(x)+'" cy="'+p(y)+'" r="'+r+'" fill="'+color+'" stroke="#fff" stroke-width="1.4"/>';
+ const line=(x,y,u,v,css)=>'<path class="'+css+'" d="M'+p(x)+' '+p(y)+'L'+p(u)+' '+p(v)+'"/>';
+ const controller=new AbortController();
+ let observer,active=n-1,shown=false,dims,view;
+ function dispose(){
+  controller.abort();observer?.disconnect();
+  if(el._pairDispose===dispose)delete el._pairDispose
+ }
+ el._pairDispose=dispose;
+ function draw(){
+  const w=el.clientWidth,h=el.clientHeight;
+  if(w<80||h<96){dims=null;view=null;el.replaceChildren();return}
+  const rem=parseFloat(getComputedStyle(document.documentElement).fontSize)||16;
+  const px=Math.max(10,rem*(w<460?.7:.75)),sig=[w,h,px].join(',');
+  if(sig===dims)return;
+  dims=sig;
+  const target=(high-low)/clamp(Math.round(h/(4.7*px)),3,6),exp=Math.floor(Math.log10(target));
+  const unit=10**exp,step=unit*([1,1.5,2,2.5,3,4,5,6,8,10].find(s=>s>=target/unit-1e-9)||10);
+  const lo=Math.floor(low/step+1e-9),hi=Math.ceil(high/step-1e-9);
+  const ticks=[];
+  for(let i=hi;i>=lo;i--)ticks.push({value:i*step,label:signed(i*step,0,clamp(1-exp,0,12))+'%'});
+  const widest=Math.max(...ticks.map(t=>t.label.length)),font=Math.min(px,Math.max(9,(w*.45-10)/(.61*widest)));
+  const left=Math.min(w*.48,Math.ceil(widest*font*.61+12)),right=w-10;
+  const top=Math.ceil(px*.75+6),bottom=h-Math.ceil(px*1.8+8),width=right-left,height=bottom-top;
+  const stride=width/(bar||n===1?n:n-1),origin=left+(bar||n===1?stride/2:0);
+  const x=i=>origin+i*stride,y=v=>top+(hi-v/step)/(hi-lo)*height,zero=y(0);
+  const gap=Math.min(4,stride*.08),bw=Math.min(24,stride*.37);
+  const cx=(i,k)=>x(i)+(bar?(k==='btc'?-1:1)*(bw+gap)/2:0);
+  let svg='<svg viewBox="0 0 '+w+' '+h+'" aria-hidden="true" style="font-size:'+px+'px">';
+  svg+='<text class="pairPlotMark" x="'+p((left+right)/2)+'" y="'+p((top+bottom)/2)+'" text-anchor="middle" dominant-baseline="central" style="font-size:'+p(Math.min(width*.133,height*.46))+'px">@PhyrexNi</text>';
+  for(const tick of ticks){
+   const py=y(tick.value);
+   svg+=line(left,py,right,py,tick.value?'pairPlotGrid':'pairPlotZero');
+   svg+='<text x="'+p(left-9)+'" y="'+p(py+font*.34)+'" text-anchor="end" style="font-size:'+font+'px"'+(tick.label.length*font*.6>left-8?' textLength="'+p(left-9)+'" lengthAdjust="spacingAndGlyphs"':'')+'>'+tick.label+'</text>'
+  }
+  const long=rows[0].date.slice(0,4)!==rows[n-1].date.slice(0,4);
+  const dateText=i=>(long?rows[i].date.slice(2):rows[i].date.slice(5)).replaceAll('-','/');
+  const labelWidth=(long?4.5:2.9)*px+11,slots=clamp(Math.floor(width/labelWidth),1,Math.min(n,9));
+  let edge=-Infinity;
+  for(let j=0;j<slots;j++){
+   const i=slots===1?n-1:Math.round(j*(n-1)/(slots-1)),half=labelWidth/2;
+   const tx=slots===1?(left+right)/2:clamp(x(i),left+half-5,right-half+5);
+   if(j!==slots-1&&(tx<edge||tx>right-half*3+5))continue;
+   svg+='<text x="'+p(tx)+'" y="'+p(h-5)+'" text-anchor="middle">'+safe(dateText(i))+'</text>';
+   edge=tx+labelWidth-4
+  }
+  for(const k of keys){
+   let path='',pins='';
+   const color=colors[k];
+   for(let i=0;i<n;i++){
+    const val=rows[i][k];
+    if(!valid(val))continue;
+    const a=cx(i,k),b=y(val);
+    if(bar){
+     if(!val)continue;
+     const tip=zero-Math.sign(val)*Math.max(.7,Math.abs(b-zero));
+     path+='M'+p(a-bw/2)+' '+p(zero)+'V'+p(tip)+'H'+p(a+bw/2)+'V'+p(zero)+'Z'
+    }else{
+     const start=!valid(rows[i-1]?.[k]),end=!valid(rows[i+1]?.[k]);
+     path+=(start?'M':'L')+p(a)+' '+p(b);
+     if(n<=15||i===n-1||(start&&end))pins+=dot(a,b,color,i===n-1?4.3:3.25)
+    }
+   }
+   if(path)svg+='<path d="'+path+'" '+(bar?'fill="'+color+'" fill-opacity=".9"':'fill="none" stroke="'+color+'" stroke-width="'+(n>240?1.65:2.2)+'" stroke-linecap="round" stroke-linejoin="round"')+'/>';
+   svg+=pins
+  }
+  el.innerHTML=svg+'<g class="pairPlotCursor"></g></svg><div class="pairPlotTip" aria-hidden="true" hidden></div>';
+  view={w,h,top,bottom,x,y,cx,origin,stride,tip:el.querySelector('.pairPlotTip'),cursor:el.querySelector('.pairPlotCursor')};
+  focusAt(active,shown)
+ }
+ function focusAt(i,show=true){
+  active=clamp(i,0,n-1);shown=show;
+  const row=rows[active],values=keys.map(k=>rate(row[k])),diff=valid(row.btc)&&valid(row.eth)?rate(row.btc-row.eth,' 个百分点'):'—';
+  set('valuenow',active+1);set('valuetext',row.date+'，BTC '+values[0]+'，ETH '+values[1]+'，BTC 减 ETH '+diff);
+  if(!view)return;
+  const {w,h,top,bottom,x,y,cx,tip,cursor}=view,at=x(active);
+  tip.hidden=!show;
+  if(!show){cursor.replaceChildren();return}
+  let hair=line(at,top-4,at,bottom,'pairPlotHair');
+  for(const k of keys)if(valid(row[k]))hair+=dot(cx(active,k),y(row[k]),colors[k],4.7);
+  cursor.innerHTML=hair;
+  tip.innerHTML='<div>'+safe(row.date)+'</div>'+keys.map((k,j)=>'<div><span><i style="background:'+colors[k]+'"></i>'+k.toUpperCase()+'</span><b>'+values[j]+'</b></div>').join('')+'<div><span>BTC − ETH</span><b>'+diff+'</b></div>';
+  const tw=tip.offsetWidth,th=tip.offsetHeight;
+  tip.style.left=clamp(at+tw+16>w?at-tw-13:at+13,0,w-tw)+'px';
+  const cover=tw+28>w/2&&keys.some(k=>valid(row[k])&&y(row[k])<h*.45);
+  tip.style.top=clamp(cover?bottom-th:top,0,h-th)+'px'
+ }
+ function fromPointer(e){
+  if(!view)return active;
+  const r=el.getBoundingClientRect();
+  return clamp(Math.round(((e.clientX-r.left)*view.w/Math.max(1,r.width)-view.origin)/view.stride),0,n-1)
+ }
+ function pick(i){focusAt(i);opts.onPick?.(rows[active].date)}
+ const listen=(name,fn)=>el.addEventListener(name,fn,{signal:controller.signal});
+ listen('pointerdown',e=>focusAt(fromPointer(e)));
+ listen('pointermove',e=>{const i=fromPointer(e);if(i!==active||!shown)focusAt(i)});
+ listen('pointerleave',e=>{if(e.pointerType!=='touch')focusAt(active,false)});
+ listen('pointercancel',()=>focusAt(active,false));
+ listen('focus',()=>focusAt(active));listen('blur',()=>focusAt(active,false));
+ listen('click',e=>pick(e.detail===0?active:fromPointer(e)));
+ listen('keydown',e=>{
+  if(e.altKey||e.metaKey||e.ctrlKey)return;
+  const delta={ArrowLeft:-1,ArrowDown:-1,ArrowRight:1,ArrowUp:1,PageDown:-10,PageUp:10};
+  if(Object.hasOwn(delta,e.key))focusAt(active+delta[e.key]);
+  else if(e.key==='Home'||e.key==='End')focusAt(e.key==='Home'?0:n-1);
+  else if(e.key==='Escape')focusAt(active,false);
+  else if(e.key==='Enter'||e.key===' ')pick(active);
+  else return;
+  e.preventDefault();e.stopPropagation()
+ });
+ draw();
+ if(typeof ResizeObserver==='function'){
+  observer=new ResizeObserver(()=>{if(el.isConnected)draw();else dispose()});observer.observe(el)
+ }
+ return dispose
+}
+
+
+// BTC / ETH synchronized view. The source workbook has two independent calendars.
+const duoScopes={
+ us:['美国现货 ETF'],source:['原表汇总'],
+ blackrock:['贝莱德',['IBIT'],['ETHA','ETHB']],
+ fidelity:['富达',['FBTC'],['FETH']],
+ grayscale:['灰度',['GBTC','BTC'],['ETHE','ETH']],
+ bitwise:['Bitwise',['BITB'],['ETHW']],
+ vaneck:['VanEck',['HODL'],['ETHV']],
+ invesco:['景顺银河',['BTCO'],['QETH']],
+ franklin:['富兰克林',['EZBC'],['EZET']]
+};
+const duoGroups={bothUp:'共同增持',bothDown:'共同减持',btcUp:'BTC 增 · ETH 减',ethUp:'BTC 减 · ETH 增',flat:'至少一方持平',missing:'未披露净变化'};
+const duoPresets=[['7','7 日'],['30','30 日'],['90','90 日'],['ytd','今年'],['all','全部']];
+const duoAssets=['BTC','ETH'];
+let duo=null,duoData=null,duoSource=null,duoCache=new Map();
+function duoSeries(scope){
+ if(duoSource!==db){duoCache.clear();duoSource=db}
+ if(duoCache.has(scope))return duoCache.get(scope);
+ const raw=scope==='source',spec=duoScopes[scope];
+ const sides=duoAssets.map((a,i)=>{
+  const side=new Map();let prior=null;
+  for(const [date,records] of db[a].lookup){
+   const r=records.at(-1);
+   const list=raw?[]:r.full.filter(f=>f.region==='美国'&&(scope==='us'||spec[i+1].includes(f.code)));
+   const h=raw?r.total:sumProp(list,'hold');
+   const d=raw?r.delta:h==null?null:sumProp(list,'chg');
+   side.set(date,{h,d,rate:ratio(d,prior),col:r.col,dup:records.length>1});
+   prior=h
+  }
+  return side
+ });
+ const rows=[];
+ for(const [date,b] of sides[0]){
+  const e=sides[1].get(date);if(!e||b.h==null||e.h==null)continue;
+  const group=b.d==null||e.d==null?'missing':!b.d||!e.d?'flat':b.d>0?e.d>0?'bothUp':'btcUp':e.d<0?'bothDown':'ethUp';
+  rows.push({date,BTC:b,ETH:e,group});
+ }
+ rows.sort((a,b)=>a.date.localeCompare(b.date));
+ duoCache.set(scope,rows);return rows
+}
+function duoStart(key,to,first){
+ const start=key==='all'?first:key==='ytd'?to.slice(0,4)+'-01-01':add(to,1-Number(key));
+ return start<first?first:start
+}
+function duoRead(h=new URLSearchParams()){
+ const scope=Object.hasOwn(duoScopes,h.get('scope'))?h.get('scope'):'us';
+ const arr=duoSeries(scope),first=arr[0]?.date,end=arr.at(-1)?.date;
+ const valid=x=>x&&/^\d{4}-\d\d-\d\d$/.test(x)&&x>=first&&x<=end&&Number.isFinite(+dt(x))&&iso(dt(x))===x;
+ const to=valid(h.get('to'))?h.get('to'):valid(current.date)?current.date:current.date&&current.date<first?first:end;
+ const preset=duoPresets.find(([id])=>h.get('span')===id)?.[0]||'30';
+ const custom=valid(h.get('from'))&&h.get('from')<=to&&!h.has('span');
+ duo={scope,from:custom?h.get('from'):duoStart(preset,to,first),to,preset:custom?'':preset,metric:h.get('metric')==='day'?'day':'range',
+  group:Object.hasOwn(duoGroups,h.get('group'))?h.get('group'):'all',index:0,ascending:false}
+}
+function duoParams(){
+ const c=duo,h=new URLSearchParams({page:4,scope:c.scope,from:c.from,to:c.to,metric:c.metric});
+ if(c.preset)h.set('span',c.preset);
+ if(c.group!=='all')h.set('group',c.group);
+ return h
+}
+function duoRun(c){
+ const all=duoSeries(c.scope),rows=all.filter(p=>p.date>=c.from&&p.date<=c.to),first=rows[0],last=rows.at(-1);
+ if(!rows.length)return {all,rows};
+ const base=all.findLast(p=>p.date<c.from)||first;
+ const summary={},counts=Object.fromEntries(Object.keys(duoGroups).map(k=>[k,0]));
+ const move=(p,a)=>ratio(diff(p[a].h,base[a].h),base[a].h);
+ for(const a of duoAssets){
+  summary[a]={...last[a],change:diff(last[a].h,base[a].h),growth:move(last,a),
+   pos:rows.filter(p=>p[a].d>0).length,neg:rows.filter(p=>p[a].d<0).length}
+ }
+ for(const r of rows)counts[r.group]++;
+ const directional=counts.bothUp+counts.bothDown+counts.btcUp+counts.ethUp;
+ const same=ratio(counts.bothUp+counts.bothDown,directional);
+ const paired=rows.filter(r=>r.BTC.rate!=null&&r.ETH.rate!=null);
+ let corr=null;
+ if(paired.length>=3){
+  const avg=a=>paired.reduce((v,p)=>v+p[a].rate,0)/paired.length;
+  const m=avg('BTC'),n=avg('ETH');let xx=0,yy=0,xy=0;
+  for(const p of paired){let x=p.BTC.rate-m,y=p.ETH.rate-n;xx+=x*x;yy+=y*y;xy+=x*y}
+  if(xx&&yy)corr=Math.max(-1,Math.min(1,xy/Math.sqrt(xx*yy)))
+ }
+ const gap=diff(summary.BTC.growth,summary.ETH.growth);
+ const trend=rows.map(p=>({date:p.date,btc:move(p,'BTC'),eth:move(p,'ETH')}));
+ const daily=rows.map(p=>({date:p.date,btc:p.BTC.rate,eth:p.ETH.rate}));
+ const union=new Set(duoAssets.flatMap(a=>db[a].days.filter(r=>r.date>=c.from&&r.date<=c.to).map(r=>r.date)));
+ return {all,rows,base,first,last,summary,counts,directional,same,corr,sample:paired.length,gap,trend,daily,skipped:union.size-rows.length}
+}
+function duoDescription(){
+ const [name,b,e]=duoScopes[duo.scope];
+ return b?b.join(' + ')+' 与 '+e.join(' + '):duo.scope==='source'?'按两张原表各自的统计范围汇总，覆盖地区可能不同。':'仅统计美国基金，数量单位为各自的币种。'
+}
+function duoHint(){
+ const book=duoData;
+ if(!book.rows.length)return '';
+ const notes=[];
+ if(duo.scope==='source'&&book.last.date>='2025-09-22')notes.push('BTC 自 2025-09-22 起仅含美国。');
+ if(book.base===book.first)notes.push('没有更早的共同记录，以首日持仓为基准。');
+ if(book.skipped)notes.push('另有 '+digits(book.skipped)+' 天缺少一方持仓，未纳入对比。');
+ if(book.rows.some(p=>p.BTC.dup||p.ETH.dup)||book.base.BTC.dup||book.base.ETH.dup)notes.push('2025-04-02 的 BTC 取末列 ACL。');
+ return notes.join(' ')
+}
+function duoAmount(n,kind='hold'){
+ const s=kind==='hold'?num(n):kind==='pct'?pct(n,true):delta(n);
+ return `<span class="${kind==='hold'?'':cl(n)}" title="${digits(n,0,16,kind!=='hold')}${n!=null&&kind==='pct'?'%':''}">${s}</span>`
+}
+function duoControl(k,v,title,active=false,cls='',attr=''){
+ return `<button type="button" data-duo="${k}" data-value="${v}" class="${cls}${active?' chosen':''}" ${['span','metric','group'].includes(k)?'aria-pressed="'+active+'"':''} ${attr}>${title}</button>`
+}
+function duoControls(){
+ const c=duo,rows=duoData.all,from=rows[0]?.date,to=rows.at(-1)?.date;
+ const date=(key,label)=>`<input class="field" aria-label="${label}" type="date" min="${from}" max="${to}" value="${c[key]}" id="duo-${key}">`;
+ return `<div class="duoControls">
+  <div class="duoIntro"><h1>BTC 与 ETH 对比</h1>${opt('duo-scope',Object.entries(duoScopes).map(([id,a])=>[id,a[0]]),c.scope,'对比范围')}</div>
+  <div class="duoRight"><div class="duoTabs" role="group" aria-label="对比时段">${duoPresets.map(([id,l])=>duoControl('span',id,l,c.preset===id)).join('')}</div>
+  <div class="duoDates">${date('from','对比开始日期')}<span>至</span>${date('to','对比结束日期')}${duoControl('latest','', '最新',false,'btn',c.to===to?'disabled':'')}</div></div>
+ </div><div id="duoError" role="alert"></div>`
+}
+function duoSummary(){
+ const {base,last,summary,rows,gap}=duoData;
+ const tags=['币种','期末持仓','当日净变化','当日变化率','区间持仓变化','区间变化率'];
+ const line=a=>{
+  const p=summary[a];
+  return `<div class="duoAsset"><div class="duoToken">${coin(a)}<b>${a}</b></div>${[[p.h,'hold'],[p.d,'flow'],[p.rate,'pct'],[p.change,'flow'],[p.growth,'pct']].map(([v,k],i)=>`<div class="duoVal"><small>${tags[i+1]}</small>${duoAmount(v,k)}</div>`).join('')}</div>`
+ };
+ const lead=gap==null?'暂无可比基准':Math.abs(gap)<1e-10?'两边持仓变化率相同':`<b>${gap>0?'BTC':'ETH'}</b> 区间变化率高 <b>${digits(Math.abs(gap),2,Math.abs(gap)<0.01?6:2)}</b> 个百分点`;
+ return `<section class="panel duoSummary" aria-label="持仓对比">
+ <div class="duoLabels">${tags.map(t=>'<div>'+t+'</div>').join('')}</div>
+ <div class="duoAssets">${duoAssets.map(line).join('')}</div>
+ <div class="duoCaption"><span>${lead}</span><span>基准 ${base.date} · 截至 ${last.date} · ${digits(rows.length)} 天可比</span></div>
+ </section>`
+}
+function duoFigures(){
+ const {same,corr,sample,counts,directional}=duoData,c=duo;
+ const lines=Object.entries(duoGroups).filter(([k])=>!['flat','missing'].includes(k)||counts[k]>0);
+ const max=duoData.rows.length;
+ return `<div class="duoColumns">
+ <section class="panel duoGraph">
+ <div class="duoCap"><h2>持仓走势</h2><div class="duoTabs">${duoControl('metric','range','区间变化率',c.metric==='range')}${duoControl('metric','day','每日净变化率',c.metric==='day')}</div></div>
+ <div class="duoLegend"><i></i>BTC<i></i>ETH<span>${c.metric==='day'?'当日净变化 ÷ 前次持仓':'相对 '+duoData.base.date+' 的持仓变化'}</span></div>
+ <div id="duoChart"></div>
+ <div class="duoChartBottom">${duoControl('about','',ico('info',15)+'计算说明')}<span>点选图表查看当日数据</span></div></section>
+ <section class="panel duoSignals">
+ <div class="duoCap"><h2>增减持方向</h2><span>双方均有增减 · ${digits(directional)} 天</span></div>
+ <div class="duoStats"><div><small>同向比例</small><strong>${pct(same)}</strong></div><div><small>日变相关系数</small><strong title="${sample} 个有效样本">${digits(corr,3,3,true)}</strong></div></div>
+ <div class="duoDirs">${lines.map(([k,l])=>duoControl('group',k,`<span>${l}</span><i aria-hidden="true"><b style="width:${counts[k]/max*100}%"></b></i><strong>${digits(counts[k])} 天</strong>`,c.group===k,'',counts[k]?'':'disabled')).join('')}</div>
+ <p>点选方向筛选下方逐日明细。</p></section></div>`
+}
+
+function duoFiltered(){
+ const rows=duoData.rows.filter(p=>duo.group==='all'||p.group===duo.group);
+ return duo.ascending?rows:rows.reverse()
+}
+function duoTable(){
+ const c=duo,items=duoFiltered(),n=items.length,limit=15,total=Math.max(1,Math.ceil(n/limit));
+ c.index=Math.min(total-1,Math.max(0,c.index));
+ const sel=opt('duo-filter',[['all','全部方向'],...Object.entries(duoGroups).filter(([k])=>duoData.counts[k]||c.group===k)],c.group,'筛选增减持方向');
+ const item=r=>`<tr><td>${duoControl('day',r.date,r.date,false,'duoDateLink',`aria-label="查看 ${r.date} 对比"`)}</td>${duoAssets.map(k=>`<td>${duoAmount(r[k].h)}</td><td>${duoAmount(r[k].d,'flow')}</td><td>${duoAmount(r[k].rate,'pct')}</td>`).join('')}<td>${duoGroups[r.group]}</td></tr>`;
+ const prev=duoControl('step','-1',ico('left',16),false,'square','aria-label="对比上一页"'+(!c.index?' disabled':''));
+ const next=duoControl('step','1',ico('right',16),false,'square','aria-label="对比下一页"'+(c.index===total-1?' disabled':''));
+ return `<div class="duoCap duoTableHead"><div class="row"><h2>逐日明细</h2><span>${digits(n)} 天</span></div><div class="row">${sel}${duoControl('xls','',ico('download',16)+'导出 Excel',false,'btn micro','aria-label="导出对比明细"')}</div></div>
+ <div class="scroller duoScroll" tabindex="0" role="region" aria-label="每日 BTC 和 ETH 持仓对比"><table>
+ <thead><tr><th aria-sort="${c.ascending?'ascending':'descending'}">${duoControl('sort','','纽约日期'+ico(c.ascending?'up':'down',14))}</th>${duoAssets.map(a=>`<th>${a} 持仓</th><th>${a} 净变化</th><th>变化率</th>`).join('')}<th>方向</th></tr></thead>
+ <tbody>${items.slice(c.index*limit,c.index*limit+limit).map(item).join('')||'<tr><td colspan="8">没有符合这一方向的记录，请更换筛选条件。</td></tr>'}</tbody></table></div>
+ <div class="duoPager"><span>持仓及变化单位为各币种的枚数</span><div class="row">${prev}${digits(c.index+1)} / ${digits(total)}${next}</div></div>`
+}
+function duoPage(){
+ if(!duo)duoRead();
+ const c=duo;
+ duoData=duoRun(c);
+ const info=`<div class="duoInfo"><span>${duoDescription()}</span><div class="row">${opt('duo-dp',[[2,'2 位小数'],[4,'4 位小数'],[6,'6 位小数']],panelPref().dp,'持仓及净变化精度')}${duoControl('about','','统计口径'+ico('info',15))}</div></div>`;
+ if(!duoData.rows.length)return `<div class="duo">${duoControls()}${info}<div class="panel duoEmpty"><h2>所选区间没有共同持仓记录</h2><p>请扩大日期范围，或选择其他机构。</p>${duoControl('span','all','查看全部日期',false,'btn')}</div></div>`;
+ const note=duoHint();
+ return `<div class="duo">${duoControls()}${info}${note?`<p class="duoNote">${note}</p>`:''}${duoSummary()}${duoFigures()}<section class="panel duoTable" id="duoTable">${duoTable()}</section></div>`
+}
+function duoAbout(){
+ modal('BTC 与 ETH 对比口径',`<div class="copy duoCopy"><h3>${duoScopes[duo.scope][0]}</h3><p>${duoDescription()} 美国基金及机构按已披露的产品明细加总，原表汇总沿用各表合计。所有数量均为对应币种的枚数，未折算为美元。</p>
+ <h3>共同日期与基准</h3><p>按纽约日期配对。快捷区间按自然日计算，包含结束日。仅保留双方均有持仓的日期，不填补缺失。无日期记录排除，同日多列取原表最后一列。2025-04-02 的 BTC 取 ACL 列。</p>
+ <p>区间持仓变化为期末持仓减去区间开始前最后一个共同记录日的持仓。若没有更早的共同记录，则以区间第一条持仓为基准。区间变化率为该差值除以基准持仓，基准为零时留空。</p>
+ <h3>每日净变化与方向</h3><p>每日净变化取表中披露值，与相邻持仓差可能有出入。每日净变化率为当日净变化除以该币种前一个记录日的持仓。未披露显示为「—」。</p>
+ <p>同向比例为共同增持或共同减持的天数，除以双方净变化均有披露且均非零的天数。相关系数用两列每日净变化率计算，保留零值。有效配对少于 3 条或任一列无波动时不计算。</p></div>`)
+}
+function duoDay(date){
+ const point=duoData.rows.find(r=>r.date===date);if(!point)return;
+ const ix=duoData.rows.indexOf(point);
+ modal(date+' · 逐日对比',`<div class="duoCopy"><p>${duoScopes[duo.scope][0]}　·　${duoGroups[point.group]}</p>
+ <div class="duoBreak">${duoAssets.map((a,i)=>`<div><h3>${coin(a)} ${a}</h3>${[['持仓',point[a].h,'hold'],['当日净变化',point[a].d,'flow'],['当日变化率',point[a].rate,'pct'],['区间至当日',duoData.trend[ix][a.toLowerCase()],'pct']].map(([t,v,k])=>`<div class="between"><small>${t}</small><b>${duoAmount(v,k)}</b></div>`).join('')}${duoControl('original',a+'_'+date,'查看 '+a+' 原表汇总 '+ico('right',15))}</div>`).join('')}</div>
+ <div class="between">${duoControl('day',duoData.rows[ix-1]?.date||'',ico('left',16)+'上一日',false,'btn micro',ix?'':'disabled')}${duoControl('day',duoData.rows[ix+1]?.date||'','下一日'+ico('right',16),false,'btn micro',ix===duoData.rows.length-1?'disabled':'')}</div></div>`)
+}
+function duoExcel(){
+ const {rows,base,summary,counts,corr,sample,same,trend,gap,last}=duoData;
+ if(!rows.length){toast('当前区间没有可导出的共同记录。');return}
+ const c=duo,info=[['场景','项目','数值或说明'],['范围','统计范围',duoScopes[c.scope][0]],['说明','产品',duoDescription()],['日期','起始',c.from],['日期','结束',c.to],['日期','共同基准日',base.date],['日期','末次共同持仓',last.date],['币种','变化率差（BTC − ETH，百分点）',gap],['方向','同向比例 (%)',same],['统计','每日净变化率相关系数',corr],['统计','相关系数配对数',String(sample)],['单位','计量','持仓及净变化为各币种枚数，百分比以百分数数值列示。'],['算法','区间持仓变化','期末持仓减去基准持仓。每日净变化取披露值。'],['说明','日期配对','仅取共同日期，同日多列取末列。'+duoHint()]];
+ const head=['纽约日期','BTC 持仓','BTC 净变化','ETH 持仓','ETH 净变化','BTC 日变 (%)','ETH 日变 (%)','BTC 区间 (%)','ETH 区间 (%)','区间差（百分点）','方向','BTC 原列','ETH 原列'];
+ const daily=rows.map((r,i)=>[r.date,r.BTC.h,r.BTC.d,r.ETH.h,r.ETH.d,r.BTC.rate,r.ETH.rate,trend[i].btc,trend[i].eth,diff(trend[i].btc,trend[i].eth),duoGroups[r.group],r.BTC.col,r.ETH.col]);
+ const sheets=[{name:'持仓对比',integerCols:[7,8],rows:[['币种','基准持仓','期末持仓','当日净变化','当日变化率 (%)','区间变化','区间变化率 (%)','增持天数','减持天数'],...duoAssets.map(a=>{const p=summary[a];return [a,base[a].h,p.h,p.d,p.rate,p.change,p.growth,p.pos,p.neg]})]},
+ {name:'逐日对比',rows:[head,...daily]},
+ {name:'方向分布',integerCols:[1],rows:[['方向','天数'],...Object.entries(duoGroups).map(([k,v])=>[v,counts[k]])]},
+ {name:'范围与口径',rows:info}];
+ if(c.group!=='all')sheets.splice(1,0,{name:'当前筛选',rows:[head,...daily.filter((v,i)=>rows[i].group===c.group)]});
+ try{save(new Blob([makeETFBook(sheets,Math.max(4,panelPref().dp))],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),duoScopes[c.scope][0]+'_'+c.from+'_'+c.to+'.xlsx','BTC_ETH')}
+ catch{toast('无法生成对比文件，请缩小日期范围。')}
+}
+function duoMount(){
+ const share=$('#actions [data-do="share"]'),dl=$('#actions [data-do="export"]');
+ if(share){share.title='复制对比链接';share.setAttribute('aria-label',share.title);share.innerHTML=ico('copy',17)+'<span class="desk">分享</span>'}
+ dl.title='导出对比结果';dl.setAttribute('aria-label',dl.title);dl.disabled=!duoData.rows.length;
+ dl.innerHTML=ico('download',17)+'<span>导出<span class="actsMobile">对比</span></span>';
+ if(!duoData.rows.length)return;
+ const day=duo.metric==='day';
+ pairPlot($('#duoChart'),day?duoData.daily:duoData.trend,{bar:day,label:day?'每日净变化率':'区间持仓变化率',onPick:duoDay});
+}
+function duoUpdate(reset=true){
+ if(reset){duo.group='all';duo.index=0}
+ const record=lastOn(duo.to);if(record)current=record;
+ render()
+}
+function duoRefreshTable(scroll=false){
+ const node=$('#duoTable');if(!node)return;
+ node.innerHTML=duoTable();stateURL();
+ for(const btn of $$('.duoDirs button')){const chosen=btn.dataset.value===duo.group;btn.classList.toggle('chosen',chosen);btn.setAttribute('aria-pressed',String(chosen))}
+ if(scroll)node.scrollIntoView({block:'start'})
+}
+document.addEventListener('click',event=>{
+ const btn=event.target.closest('[data-duo]');if(!btn||btn.disabled||page!==4)return;
+ const c=duo,v=btn.dataset.value;
+ switch(btn.dataset.duo){
+ case 'about':duoAbout();return;
+ case 'original':{
+   const [a,date]=v.split('_'),d=db[a]?.lookup.get(date)?.at(-1);
+   if(d){asset=a;fundId=2;clearFilters();moveTo(d,0,true)}return
+ }
+ case 'span':
+  c.preset=v;c.from=duoStart(v,c.to,duoData.all[0].date);break;
+ case 'latest':
+  c.to=duoData.all.at(-1).date;
+  if(c.preset)c.from=duoStart(c.preset,c.to,duoData.all[0].date);
+  break;
+ case 'metric':c.metric=v;duoUpdate(false);return;
+ case 'xls':duoExcel();return;
+ case 'day':duoDay(v);return;
+ case 'group':c.group=c.group===v?'all':v;c.index=0;duoRefreshTable(true);return;
+ case 'sort':c.ascending=!c.ascending;c.index=0;duoRefreshTable();return;
+ case 'step':c.index+=+v;duoRefreshTable(true);return;
+ default:return
+ }
+ duoUpdate()
+});
+document.addEventListener('change',event=>{
+ const t=event.target,c=duo;if(!c||page!==4)return;
+ switch(t.id){
+ case 'duo-from':case 'duo-to':{
+   const a=$('#duo-from'),b=$('#duo-to');
+   if(!a.value||!b.value||!a.validity.valid||!b.validity.valid||a.value>b.value){
+    $('#duoError').textContent='日期超出可选范围或开始日期晚于结束日期。下方仍显示上次有效区间。';return
+   }
+   c.from=a.value;c.to=b.value;c.preset='';break
+ }
+ case 'duo-scope':{
+   c.scope=t.value;
+   const series=duoSeries(c.scope),start=series[0].date,end=series.at(-1).date;
+   c.to=[start,c.to,end].sort()[1];c.from=c.preset?duoStart(c.preset,c.to,start):[start,c.from,c.to].sort()[1];break
+ }
+ case 'duo-dp':panelPref().dp=+t.value;persistPanels();duoUpdate(false);return;
+ case 'duo-filter':c.group=t.value;c.index=0;duoRefreshTable();return;
+ default:return
+ }
+ duoUpdate()
+});
+
+// A shared comparison link can also be opened in an already running tab.
+window.addEventListener('hashchange',()=>{
+ const h=new URLSearchParams(location.hash.slice(1));
+ if(h.get('page')!=='4'&&page!==4)return;
+ if(!['0','1','2','3','4'].includes(h.get('page')))return;
+ close();clearFilters();
+ asset=h.get('asset')==='ETH'?'ETH':'BTC';current=latest();fundId=2;
+ initState(); render();window.scrollTo(0,0)
+});
 
 period=panelPref().period;
 paintType();

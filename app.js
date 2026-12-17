@@ -128,6 +128,23 @@ function openingDate(){
  const end=current.date||S().end;
  return period?[S().start,until(end,period)].sort().at(-1):S().start
 }
+// A shortcut counts source columns. Dates alone cannot identify a boundary
+// inside a day that has more than one record.
+function rangeEdges(first,last){
+ return {
+  first:first?.dup&&first!==dateSet(first.date)[0]?first:null,
+  last:last?.dup&&last!==dateSet(last.date).at(-1)?last:null
+ }
+}
+function inRange(r,from,to,edges){
+ if(!from&&!to)return true;
+ if(!r.date||(from&&r.date<from)||(to&&r.date>to))return false;
+ return !(r.date===from&&edges.first&&r.index<edges.first.index||
+          r.date===to&&edges.last&&r.index>edges.last.index)
+}
+function edgeNote({first,last}){
+ return [first&&first.date+' 从 '+first.col+' 列起',last&&last.date+' 截至 '+last.col+' 列'].filter(Boolean).join('，')
+}
 function analyseRange(){
  const end=current.date||S().end,one=page===2;
  const options=[[-1,asset+' 全部基金'],...S().funds.map((f,i)=>[i,f.code+' · '+short(f)+' · '+f.region])];
@@ -135,13 +152,13 @@ function analyseRange(){
  <div class="intervalShort">${[[0,'本月'],[7,'近 7 条'],[30,'近 30 条'],[90,'近 90 条'],[-1,'全部']].map(([n,k])=>`<button data-days="${n}">${k}</button>`).join('')}</div></div>
  <div id="intervalData" aria-live="polite"></div><div class="intervalFoot">${button('rangeDetail','查看逐日明细','right','primary')}</div>`,'intervalDialog');
  const from=$('#intervalFrom'),to=$('#intervalTo'),which=$('#intervalFund'),detail=$('[data-do="rangeDetail"]');
- let dataset=[];
+ let dataset=[],edges=rangeEdges(null,current),requested=0;
  const refresh=()=>{
   const a=from.value,b=to.value,id=+which.value;
   dataset=[];
   const fail=t=>{$('#intervalData').innerHTML=`<div class="emptyRange">${t}</div>`;detail.disabled=true};
   if(!a||!b||!from.validity.valid||!to.validity.valid||a>b)return fail('请在已有历史内选择起止日期，结束日不能早于开始日。');
-  const list=series().filter(r=>r.date>=a&&r.date<=b);
+  const list=series().filter(r=>inRange(r,a,b,edges));
   if(!list.length)return fail('这个区间没有带日期的记录。');
   dataset=list.map(r=>({r,h:id<0?(r.covered?r.total:null):r.full[id].hold,v:id<0?r.delta:r.full[id].chg}));
   const hs=dataset.filter(x=>x.h!=null),vs=dataset.filter(x=>x.v!=null),pos=vs.filter(x=>x.v>0),neg=vs.filter(x=>x.v<0);
@@ -154,31 +171,40 @@ function analyseRange(){
   const cash=flowTotals(vs.map(x=>({d:x.v,usd:dayDollars(x.v,priceAt(asset,x.r.date))})));
   const notes=['净变化只累计有值的日变，持仓差比较区间内首末两笔可比持仓。'];
   if(id<0&&list.some(r=>r.covered===false))notes.push('持仓差跳过缺少美国持仓的 BTC 记录。');
-  if(list.some(r=>r.dup))notes.push('同日多条记录分别计入。');
+  if(requested>list.length)notes.push('历史不足 '+requested+' 条，仅统计已有的 '+list.length+' 条。');
+  const cut=edgeNote(edges);
+  if(cut)notes.push(cut+'。<button type="button" class="linky" id="includeDay">纳入同日全部记录</button>');
+  else if(list.some(r=>r.dup))notes.push('同日多条记录分别计入。');
   if(id<0&&asset==='BTC'&&new Set(list.map(r=>r.regions.join(','))).size>1)notes.push('期间披露地区有变化。');
   if(vs.length!==list.length)notes.push('有 '+digits(list.length-vs.length)+' 条没有日变值。');
   $('#intervalData').innerHTML=`<div class="rangeUnit"><span>${digits(list.length)} 条记录 · 日变有效 ${digits(vs.length)} 条</span><span>单位 ${asset}</span></div><div class="rangeGrid">
    ${card('区间净变化',amt,'逐日净变化累计')}${card('首末持仓差',hs.length>1?flowValue(deltaH):'—',hs.length?hs[0].r.date+' 至 '+hs.at(-1).r.date:'无持仓')}
    ${card('增持合计',vs.length?flowValue(sumProp(pos,'v')??0):'—',digits(pos.length)+' 条增持记录')}${card('减持合计',vs.length?flowValue(sumProp(neg,'v')??0):'—',digits(neg.length)+' 条减持记录')}
    ${card('按当日价累计',flowColored(cash.net),'历史估值 · '+digits(cash.n)+' 条') }${card('按最新报价折算',usdValue(cash.units,asset,'column'),'同一批可估值记录') }
-   ${extreme('最大单日增持',up)}${extreme('最大单日减持',down)}</div><p class="rangeNotes">${notes.join('')}</p>`;
+   ${extreme('单条最大增持',up)}${extreme('单条最大减持',down)}</div><p class="rangeNotes">${notes.join('')}</p>`;
+  if(cut)$('#includeDay').onclick=wholeDates;
   fitValues();$$('[data-when]').forEach(b=>b.onclick=()=>{if(id>=0)fundId=id;clearFilters();moveTo(series()[+b.dataset.when],id>=0?2:0,true)})
  };
- [from,to,which].forEach(el=>el.onchange=refresh);
+ function wholeDates(){edges={};requested=0;refresh()}
+ from.onchange=to.onchange=wholeDates;
+ which.onchange=refresh;
  $$('[data-days]').forEach(el=>el.onclick=()=>{
-  const n=+el.dataset.days;let stop=lastOn(to.value)||latest();to.value=stop.date;
-  if(n===-1)from.value=S().start;
-  else if(!n)from.value=[stop.date.slice(0,7)+'-01',S().start].sort().at(-1);
-  else from.value=series()[Math.max(0,stop.index-n+1)].date;
+  const n=+el.dataset.days,stop=edges.last?.date===to.value?edges.last:lastOn(to.value);
+  if(!stop||!to.validity.valid)return refresh();
+  const first=n>0?series()[Math.max(0,stop.index-n+1)]:null;
+  requested=n>0?n:0;
+  edges=rangeEdges(first,stop);
+  to.value=stop.date;
+  from.value=first?first.date:n===-1?S().start:[stop.date.slice(0,7)+'-01',S().start].sort().at(-1);
   refresh()
  });
- detail.onclick=()=>{refresh();if(!dataset.length)return;const id=+which.value;clearFilters();hfrom=from.value;hto=to.value;if(id>=0)fundId=id;moveTo(dataset.at(-1).r,id>=0?2:1,true);$('#historybox')?.scrollIntoView({block:'start'})};refresh()
+ detail.onclick=()=>{refresh();if(!dataset.length)return;const id=+which.value;clearFilters();hfrom=from.value;hto=to.value;historyEdges=edges;if(id>=0)fundId=id;moveTo(dataset.at(-1).r,id>=0?2:1,true);$('#historybox')?.scrollIntoView({block:'start'})};refresh()
 }
 function chartSummary(){
  if(!current.date)return '';
  const rows=series().slice(0,current.index+1).filter(r=>r.date>=openingDate());
  const one=page===2;let values=rows.map(r=>one?r.full[fundId].chg:r.delta).filter(v=>v!=null);
- return `<div class="chartFoot"><span>${rows[0].date} – ${current.date} · 日变合计 ${flowValue(sum(values))}</span><div class="chartActions">${button('interval','区间统计','calendar','micro plain')}${labBtn('explore','自定义分析'+ico('arrow',14),'','chartGo')}</div></div>`
+ return `<div class="chartFoot"><span>${rows[0].date} – ${current.date} · 日变合计 ${flowValue(sumUnits(values))}</span><div class="chartActions">${button('interval','区间统计','calendar','micro plain')}${labBtn('explore','自定义分析'+ico('arrow',14),'','chartGo')}</div></div>`
 }
 
 
@@ -194,7 +220,34 @@ const nice=s=>s?s.slice(5).replace('-','/'):'—';
 function colNo(c){return [...c].reduce((v,t)=>v*26+t.charCodeAt(0)-64,0)}
 function column(n){let s='';while(n>0){n--;s=String.fromCharCode(n%26+65)+s;n=Math.floor(n/26)}return s}
 const sum=(vals)=>vals.some(n=>n!=null)?vals.reduce((x,v)=>x+(v??0),0):null;
-const sumProp=(arr,prop)=>sum(arr.map(x=>x[prop]));
+// Sum public coin quantities at source precision. A cancelling sequence of
+// changes must be exactly zero when filtering and ranking funds.
+const toUnits=value=>Math.round(value*1e8);
+function sumUnits(values){
+ let units=0,seen=false;
+ for(const value of values)if(Number.isFinite(value)){
+  units+=toUnits(value);seen=true
+ }
+ return seen?units/1e8:null
+}
+const sumProp=(arr,prop)=>(['chg','delta','v'].includes(prop)?sumUnits:sum)(arr.map(x=>x[prop]));
+const duoScopes={
+ us:['美国现货 ETF'],source:['原表汇总'],
+ blackrock:['贝莱德',['IBIT'],['ETHA','ETHB']],
+ fidelity:['富达',['FBTC'],['FETH']],
+ grayscale:['灰度',['GBTC','BTC'],['ETHE','ETH']],
+ bitwise:['Bitwise',['BITB'],['ETHW']],
+ vaneck:['VanEck',['HODL'],['ETHV']],
+ invesco:['景顺银河',['BTCO'],['QETH']],
+ franklin:['富兰克林',['EZBC'],['EZET']]
+};
+function scopeAmounts(a,r,scope){
+ if(scope==='source')return {h:r.total,d:r.delta,funds:[]};
+ const codes=duoScopes[scope][a==='BTC'?1:2];
+ const funds=r.full.filter(f=>f.region==='美国'&&(!codes||codes.includes(f.code)));
+ const h=sumProp(funds,'hold');
+ return {h,d:h==null?null:sumProp(funds,'chg'),funds}
+}
 const diff=(a,b)=>a==null||b==null?null:a-b;
 const ratio=(n,b)=>n==null||!b?null:n/b*100;
 const selected=(a,b)=>String(a)===String(b)?' selected':'';
@@ -209,6 +262,7 @@ const until=(s,m)=>{let z=dt(s),d=z.getUTCDate();z.setUTCDate(1);z.setUTCMonth(z
 function notices(a,r,prev){
  const arr=[];
  if(!r.date)return ['原表这组持仓与变化没有日期，单独保留，不计入按日期统计的指标。'];
+ if(r.grayDiff)arr.push('灰度产品日变合计 '+digits(r.gray,2,8,true)+' '+a+'，原表灰度汇总为 '+digits(r.extra[0],2,8,true)+' '+a+'。机构统计按产品合计，原表总净变化保留。');
  if(r.dup)arr.push('原表同一天有两份数据，按原列顺序分别展示，未改写日期。');
  if(a=='BTC'&&r.date==='2025-09-22')arr.push('从这天起，BTC 持仓只覆盖美国。较上次持仓减少的数量中，有 '+num(Math.abs(r.total-prev.total-r.delta))+' 枚不属于原表净减持。');
  if(r.covered===false)arr.push('美国持仓未披露，合计仅含'+r.regions.join('、')+'。保留原表日变，暂停显示月内、年内、上市以来累计及变化率。');
@@ -235,6 +289,8 @@ function compute(raw){
    r.funds=r.full.filter(x=>x.hold!=null||x.chg!=null&&(r.regions.includes(x.region)||x.chg!==0));
    r.denom=sumProp(r.funds,'hold');
    r.full.forEach(f=>f.share=ratio(f.hold,r.denom));
+   r.gray=scopeAmounts(a,r,'grayscale').d;
+   r.grayDiff=r.gray!=null&&r.extra[0]!=null&&Math.abs(r.gray-r.extra[0])>1e-7;
    r.reasons=notices(a,r,days[i-1]);
   }
   out[a]={days,all,loose,funds:parts.funds,lookup,start:days[0].date,end:days.at(-1).date};
@@ -245,11 +301,14 @@ let source=window.ETF_BASE,db=compute(source),asset='BTC',page=0,period=3,curren
 const S=()=>db[asset],series=()=>S().days,latest=()=>series().at(-1),dateSet=(s)=>S().lookup.get(s)||[],lastOn=(date)=>series().findLast(r=>r.date<=date),size=20;
 // Restore the same public view on first load, pasted links, Back and Forward.
 // Imported rows, custom labels and private panel settings never enter a URL.
-let activeRoute=null,activeHash='',reviewJump=false;
+let activeRoute=null,activeHash='',reviewJump=false,historyEdges={};
 function readHistoryFilters(h){
  const validDate=d=>/^\d{4}-\d\d-\d\d$/.test(d)&&d>=S().start&&d<=S().end&&Number.isFinite(+dt(d))&&iso(dt(d))===d;
  if(validDate(h.get('from')))hfrom=h.get('from');
  if(validDate(h.get('to')))hto=h.get('to');
+ const first=dateSet(hfrom).find(r=>r.col===h.get('fromCol'));
+ const last=dateSet(hto).find(r=>r.col===h.get('toCol'));
+ if(!first||!last||first.index<=last.index)historyEdges=rangeEdges(first,last);
  const validFilters=['all','inc','dec','flat','checks'];
  if(S().loose.length)validFilters.push('loose');
  if(validFilters.includes(h.get('filter')))filter=h.get('filter');
@@ -260,6 +319,8 @@ function readHistoryFilters(h){
 function writeHistoryFilters(h){
  if(hfrom)h.set('from',hfrom);
  if(hto)h.set('to',hto);
+ if(historyEdges.first)h.set('fromCol',historyEdges.first.col);
+ if(historyEdges.last)h.set('toCol',historyEdges.last.col);
  if(filter!=='all')h.set('filter',filter);
  if(historySort!=='date')h.set('sort',historySort);
  if(!historyDesc)h.set('order','asc');
@@ -309,7 +370,7 @@ function toast(t){clearTimeout(timer);const el=$('#toast');el.textContent=t;el.c
 function close(){if($('#modal').open)$('#modal').close()}
 function modal(title,body,type=''){const m=$('#modal');m.className=type;m.innerHTML=`<div class="body"><div class="between"><h2>${title}</h2>${square('close','cross','关闭')}</div>${body}</div>`;if(!m.open)m.showModal();m.scrollTop=0}
 function moveTo(rec,view=page,scroll=false){if(!rec)return;current=rec;page=view;query='';region='';pageNo=0;include=false;close();render();if(scroll)window.scrollTo(0,0)}
-function changeAsset(k){if(k===asset)return;let date=current.date;asset=k;fundId=2;hfrom='';hto='';filter='all';let pick=dateSet(date).at(-1);if(!pick){pick=date?(lastOn(date)||series()[0]):latest();toast(`${k} 在该日没有记录，已显示 ${pick.date}。`)}moveTo(pick)}
+function changeAsset(k){if(k===asset)return;let date=current.date;asset=k;fundId=2;clearFilters();let pick=dateSet(date).at(-1);if(!pick){pick=date?(lastOn(date)||series()[0]):latest();toast(`${k} 在该日没有记录，已显示 ${pick.date}。`)}moveTo(pick)}
 function heading(){
  if(page===3)return labHeading();
  const r=current,i=r.index,coinTabs=`<div class="seg">${['BTC','ETH'].map(k=>tab('asset',k,coin(k)+k,k===asset)).join('')}</div>`;
@@ -511,7 +572,7 @@ function lower(){
  const names=asset==='BTC'?['灰度持仓变化','其他持仓变化']:['灰度持仓变化','美国持仓变化','美国持仓变化（除灰度）','其他持仓变化','美国除灰度外增比'];
  const item=(t,v,p=false)=>`<div class="detailRow"><span class="muted">${esc(t)}</span><b class="${cl(v)}">${p?pct(v==null?null:v*100,true):delta(v)}${p?'':usdValue(v)}</b></div>`;
  return `<div class="lower"><section class="panel"><h2>持仓变化 <small>（${asset}）</small></h2>${facts.map(v=>item(...v)).join('')}</section>
- <section class="panel"><h2>地区与机构 <small>（${asset}）</small></h2>${r.regions.map(n=>{const f=r.funds.filter(x=>x.region===n);return `<div class="detailRow"><span class="muted">${esc(n)} · ${f.length} 只</span><span>${num(sumProp(f,'hold'))}　${flowValue(sumProp(f,'chg'))}</span></div>`}).join('')}${r.extra.map((v,j)=>v==null||names[j]==='美国持仓变化'?'':item(names[j],v,j===4)).join('')}</section></div>`
+ <section class="panel"><h2>地区与机构 <small>（${asset}）</small></h2>${r.regions.map(n=>{const f=r.funds.filter(x=>x.region===n);return `<div class="detailRow"><span class="muted">${esc(n)} · ${f.length} 只</span><span>${num(sumProp(f,'hold'))}　${flowValue(sumProp(f,'chg'))}</span></div>`}).join('')}${r.gray==null?'':item('灰度持仓变化',r.gray)}${r.grayDiff||r.gray==null&&r.extra[0]!=null?item('灰度原表汇总（供核对）',r.extra[0]):''}${r.extra.map((v,j)=>j===0||v==null||names[j]==='美国持仓变化'?'':item(names[j],v,j===4)).join('')}</section></div>`
 }
 function fundPage(){
  const f=current.full[fundId],days=series().filter(x=>x.p[fundId][0]!=null),has=days.length>0;
@@ -527,7 +588,7 @@ function historyItems(one){
  const list=S().all.filter(r=>{
   let v=value(r,'delta'),h=value(r,'total');
   if(one&&h==null&&v==null)return false;
-  if((hfrom||hto)&&(!r.date||hfrom&&hfrom>r.date||hto&&hto<r.date))return false;
+  if(!inRange(r,hfrom,hto,historyEdges))return false;
   return filter==='all'||filter==='inc'&&v>0||filter==='dec'&&v<0||filter==='checks'&&r.reasons.length||filter==='flat'&&v===0||filter==='loose'&&!r.date
  });
  const key=one&&!['date','total','delta'].includes(historySort)?'date':historySort;
@@ -544,6 +605,7 @@ function historyTable(one=false){
  return `<section class="panel cardTable" id="historybox"><div class="tabletop"><div class="between"><h2>${one?'基金历史':'每日持仓'} <small>· ${rows.length.toLocaleString('en-US')} 条</small></h2>${one?'':countButton()}</div>
  <div class="histFilters"><label for="hfrom">日期范围</label><input aria-label="开始日期" type="date" class="field" id="hfrom" min="${S().start}" max="${S().end}" value="${hfrom}"><span class="muted">至</span><input type="date" class="field" aria-label="结束日期" id="hto" min="${S().start}" max="${S().end}" value="${hto}">
  ${opt('filter',[['all','全部记录'],['inc','净增持'],['dec','净减持'],['flat','零变化'],['checks','需留意的记录'],...(S().loose.length?[['loose','未标日期']]:[])],filter,'记录类型')}${button('resetFilters','重置','','plain micro')}</div>
+ ${edgeNote(historyEdges)?'<div class="plainInfo small">'+esc(edgeNote(historyEdges))+'。<button type="button" class="linky" data-do="wholeDates">纳入同日全部记录</button></div>':''}
  ${hfrom&&hto&&hfrom>hto?'<div class="invalid plainInfo small">开始日期不能晚于结束日期。</div>':''}
  </div><div class="scroller"><table><thead><tr><th>${h('date','纽约日期')}</th><th>${h('total','持仓量 ('+asset+')')}</th><th>${h('delta','净变化')}</th><th>当日价格 (USDT)</th><th>当日估值 (USD)</th>${one?'<th>持仓占比</th>':`<th>${h('seven','近 7 条记录')}</th><th>${h('month','月内净变化')}</th><th>增 / 减 / 平</th>`}<th>原列</th><th>查看</th></tr></thead><tbody>
  ${a.map(r=>{const f=r.full[fundId],c=r===current;return `<tr class="${c?'picked':''}" data-do="${one?'gotoFund':'record'}" data-v="${r.index}" tabindex="0"><td class="histDates">${r.date||'未标日期'}${r.dup?'<span class="flag amber">'+r.col+'</span>':r.index===0?'<span class="flag">初始</span>':r.reasons.length?'<span class="flag amber">注</span>':''}</td><td>${num(one?f.hold:r.total)}</td><td>${flowValue(one?f.chg:r.delta)}</td><td>${usdText(priceAt(asset,r.date))}</td><td>${flowColored(dayDollars(one?f.chg:r.delta,priceAt(asset,r.date)))}</td>${one?' <td>'+pct(f.share)+'</td>':`<td>${flowValue(r.seven)}</td><td>${flowValue(r.month)}</td><td>${r.delta==null?'—':distribution(r).join(' / ')}</td>`}<td class="muted">${r.col}</td><td><button class="linky" data-do="record" data-v="${r.index}">当日明细</button></td></tr>`}).join('')||'<tr><td colspan="${one?8:10}"><div class="fallback">所选范围内没有记录。<br>未披露的日期不会自动补值。</div></td></tr>'}
@@ -568,9 +630,9 @@ function help(){
  modal('数据说明',`<div class="copy"><p>数据由 @PhyrexNi 整理。公开版收录 BTC 和 ETH 现货 ETF 历史数据，不含个人工作簿。日期按纽约时间，单位是币的枚数。</p>
  <div class="box" style="margin:0 0 14px">${['BTC','ETH'].map(k=>`<div style="margin-bottom:7px"><b>${k} · ${digits(db[k].days.length)} 条</b>　<span class="muted small">${db[k].funds.length} 只历史产品</span><div class="small muted" style="margin-top:4px">${db[k].start} 至 ${db[k].end}，共 ${digits(db[k].lookup.size)} 个日期</div></div>`).join('')}</div>
  <h3>历史覆盖范围</h3><p>BTC 早期包括美国、全球、香港、加拿大及德国的产品，自 2025 年 9 月 22 日起只披露美国的持仓。ETH 包括美国和香港。不同日期的覆盖范围可能变化，不能把总持仓的每次变化都视作买卖。</p>
- <h3>自定义分析</h3><p>选择多只基金合并计算，或从 Excel 粘贴数据。移动平均与滚动合计使用连续完整的记录、周或月。图上点选某一期可定位到明细。基金方案保存到当前浏览器，导入的自定义序列不保存、不上传。</p><h3>字号与数字显示</h3><p>点顶部的 Aa 分别调节页面字号和数字字号，设置只在本浏览器生效。数量按千分位显示。日历格内的数量取整，悬停或选中可查看精确值。</p><h3>自定义面板</h3><p>使用「自定义面板」挑选组件和指标，拖动或用箭头排列，选择宽度后保存。点击「+」以当前面板为基础新建方案。已保存的布局仅保留在当前浏览器。日期和币种在各布局间沿用，手动切换图表区间会保存至当前布局。</p><h3>统计方法</h3><p>总持仓和当日变化取原表汇总。近 7 条取最近七条带日期的原表日变，含当天。本周从周一算起，月内、年内和上市以来分别累计对应期间的日变，不含初始持仓。持仓差单列，用于核对期末持仓与基准持仓。范围变化也会改变持仓差。数据不足时显示「—」。</p>
+ <h3>自定义分析</h3><p>选择多只基金合并计算，或从 Excel 粘贴数据。移动平均与滚动合计使用连续完整的记录、周或月。图上点选某一期可定位到明细。基金方案保存到当前浏览器，导入的自定义序列不保存、不上传。</p><h3>字号与数字显示</h3><p>点顶部的 Aa 分别调节页面字号和数字字号，设置只在本浏览器生效。数量按千分位显示。日历格内的数量取整，悬停或选中可查看精确值。</p><h3>自定义面板</h3><p>使用「自定义面板」挑选组件和指标，拖动或用箭头排列，选择宽度后保存。点击「+」以当前面板为基础新建方案。已保存的布局仅保留在当前浏览器。日期和币种在各布局间沿用，手动切换图表区间会保存至当前布局。</p><h3>统计方法</h3><p>总持仓和当日变化取原表汇总。近 7 条取截至所选列的七条带日期记录。区间统计按原列顺序取最近 7、30 或 90 条。手动修改日期时纳入同日全部记录。本周从周一算起，月内、年内和上市以来分别累计对应期间的日变，不含初始持仓。持仓差单列，用于核对期末持仓与基准持仓。范围变化也会改变持仓差。数据不足时显示「—」。</p>
  <p>变化率用净变化除以区间开始前最后一条可比持仓。首月、首年和上市以来使用初始持仓。BTC 未披露美国持仓的日期保留原表日变，但不作为可比基数。</p>
- <p>初始日只列持仓。默认将变化量绝对值小于 0.01 枚的基金计为持平，可切换为仅零值计持平。此设置只影响基金只数，不改动明细或合计。未披露的变化不计数。部分基金的变化为零、持仓为空，因此变化统计的基金数可能多于持仓披露数。无持仓披露且变化非零的原列仅供查看，不计入单只基金的增减。占比按当日已披露基金持仓之和计算。总览中小图为最近 25 条记录，主图可点选日期，图表区间截至所选日。美国未披露的几天仅保留局部持仓，趋势线留空。MA7、MA20 分别取最近 7、20 条完整持仓的平均值。日历与总览的月内净变化均累计原表日变。排行按净变化绝对值排列，7 日与 30 日按最近 7 或 30 条完整日变累加。</p>
+ <p>初始日只列持仓。默认将变化量绝对值小于 0.01 枚的基金计为持平，可切换为仅零值计持平。此设置只影响基金只数，不改动明细或合计。未披露的变化不计数。部分基金的变化为零、持仓为空，因此变化统计的基金数可能多于持仓披露数。无持仓披露且变化非零的原列仅供查看，不计入单只基金的增减。占比按当日已披露基金持仓之和计算。总览中小图为最近 25 条记录，主图可点选日期，图表区间截至所选日。美国未披露的几天仅保留局部持仓，趋势线留空。MA7、MA20 分别取最近 7、20 条完整持仓的平均值。日历与总览的月内净变化均累计原表日变。排行仅列净变化非零的基金，按绝对值排列。近 7 条和近 30 条按原列顺序累加，缺少日变的基金不参与排名。</p>
  ${rvMethod()}${flowMethod()}${marketExplanation()}<h3>原表核对</h3><p>同一日期有多条记录时，按原表列顺序显示。没有表头的记录单列，不推算日期、不纳入按日累计。</p>${a.lookup.get('2025-04-02')?.length>1?option('duplicate','calendar','BTC · 2025-04-02','查看同日两条不同记录'):''}${a.loose.map((r,i)=>option('loose','table','BTC · 未标日期的 '+r.col+' 列','持仓 '+num(r.total)+' BTC',i)).join('')}
  ${option('checks','info','查看需留意的记录','同日多列、统计范围变化及较大差异')}<p style="margin-top:12px">公开数据按已披露的统计日期展示。自选和布局只保存在当前浏览器，分享链接不会包含个人设置。</p></div>`)
 }
@@ -591,7 +653,7 @@ function bindRing(){
 
 
 
-function clearFilters(){hfrom=hto='';filter='all';pageNo=0;historySort='date';historyDesc=true}
+function clearFilters(){historyEdges={};hfrom=hto='';filter='all';pageNo=0;historySort='date';historyDesc=true}
 function changePage(n){pageNo=n;render();$('#historybox')?.scrollIntoView({block:'start'})}
 document.addEventListener('click',e=>{
  const el=e.target.closest('[data-do]');if(!el||el.disabled)return;
@@ -640,6 +702,7 @@ document.addEventListener('click',e=>{
   case 'hsort':historyDesc=historySort===v?!historyDesc:true;historySort=v;pageNo=0;render();break;
   case 'pPrev':case 'pNext':changePage(pageNo+(action==='pNext'?1:-1));break;
 
+  case 'wholeDates':historyEdges={};pageNo=0;render();break;
   case 'resetFilters':clearFilters();render();break;
   case 'checks':clearFilters();filter='checks';moveTo(current,1,true);break;
   case 'loose':asset='BTC';moveTo(S().loose[i],0,true);break;
@@ -657,7 +720,7 @@ document.addEventListener('change',e=>{
   case 'region':region=v;render();break;
   case 'picker':fundId=+v;clearFilters();render();break;
   case 'filter':filter=v;pageNo=0;render();break;
-  case 'hfrom':case 'hto':if(v&&!el.validity.valid){el.reportValidity();break}if(el.id==='hfrom')hfrom=v;else hto=v;pageNo=0;render();break;
+  case 'hfrom':case 'hto':if(v&&!el.validity.valid){el.reportValidity();break}historyEdges={};if(el.id==='hfrom')hfrom=v;else hto=v;pageNo=0;render();break;
   case 'pSelect':changePage(+v);break
  }
 });
@@ -775,19 +838,23 @@ function customStats(){
 function fullChanges(r,id,n){
  if(!r.date||r.index+1<n)return null;
  const tail=series().slice(r.index-n+1,r.index+1).map(x=>x.full[id].chg);
- return tail.every(x=>x!=null)?sum(tail):null
+ return tail.every(x=>x!=null)?sumUnits(tail):null
+}
+function rankedFunds(r,n){
+ return r.full.map(f=>({...f,net:n===1?f.chg:fullChanges(r,f.id,n)}))
+  .filter(f=>f.net!=null&&f.net!==0).sort((a,b)=>Math.abs(b.net)-Math.abs(a.net))
 }
 function dailyRank(){
- const r=current,n=panelPref().rank;
- const arr=r.full.map(f=>({...f,net:n===1?f.chg:fullChanges(r,f.id,n)})).filter(f=>f.net!=null&&f.net!==0).sort((a,b)=>Math.abs(b.net)-Math.abs(a.net));
- const max=Math.abs(arr[0]?.net||1),list=arr.slice(0,7),mask=n>1?'最近 '+n+' 条日变均有值的基金':'日变非零的基金';
- return `<div class="between panelHead"><h2>增减持排行</h2><div class="switch rankSwitch">${[[1,'当日'],[7,'7 日'],[30,'30 日']].map(([v,t])=>tab('rankN',v,t,n===v)).join('')}</div></div>
- <div class="rankMeta">按净变化绝对值排序 · ${asset}</div><div class="rankRows">${list.map(f=>`<button class="rankLine" data-do="fund" data-v="${f.id}" title="${esc(f.name)} · ${digits(f.net,0,20,true)} ${asset}"><span class="row rankName">${logo(f)}${rankGlyph(f)}</span><span class="rBar"><i class="${cl(f.net)}" style="width:${Math.max(1,Math.abs(f.net)/max*100)}%"></i></span><span class="rankCash"><strong class="${cl(f.net)}">${delta(f.net)}</strong>${usdValue(f.net)}</span></button>`).join('')||'<div class="fallback">暂无完整的非零变化记录</div>'}</div>
- <div class="rankFoot between"><span>${n>1?'连续 '+n+' 条有数据':'非零变化'} · ${arr.length} 只</span><span class="rvRankLinks">${r.date?'<button class="linky" data-rv="rank">基金贡献</button>':''}<button class="linky" data-do="allRanks" title="${mask}">查看全部 ${ico('right',14)}</button></span></div>`
+ const r=current,n=panelPref().rank,arr=rankedFunds(r,n);
+ const byDate=r.date&&series().slice(Math.max(0,r.index-n+1),r.index+1).some(x=>x.dup);
+ const max=Math.abs(arr[0]?.net||1),list=arr.slice(0,7),mask=n>1?'最近 '+n+' 条日变完整且合计非零的基金':'日变非零的基金';
+ return `<div class="between panelHead"><h2>增减持排行</h2><div class="switch rankSwitch">${[[1,'当日'],[7,'7 条'],[30,'30 条']].map(([v,t])=>tab('rankN',v,t,n===v)).join('')}</div></div>
+ <div class="rankMeta">按净变化绝对值排序 · ${asset}${byDate?' · 排行按原列，贡献按日取末列':''}</div><div class="rankRows">${list.map(f=>`<button class="rankLine" data-do="fund" data-v="${f.id}" title="${esc(f.name)} · ${digits(f.net,0,20,true)} ${asset}"><span class="row rankName">${logo(f)}${rankGlyph(f)}</span><span class="rBar"><i class="${cl(f.net)}" style="width:${Math.max(1,Math.abs(f.net)/max*100)}%"></i></span><span class="rankCash"><strong class="${cl(f.net)}">${delta(f.net)}</strong>${usdValue(f.net)}</span></button>`).join('')||'<div class="fallback">暂无完整的非零变化记录</div>'}</div>
+ <div class="rankFoot between"><span>${n>1?'连续 '+n+' 条有数据':'非零变化'} · ${arr.length} 只</span><span class="rvRankLinks">${r.date?'<button class="linky" data-rv="rank">'+(byDate?'按日看贡献':'基金贡献')+'</button>':''}<button class="linky" data-do="allRanks" title="${mask}">查看全部 ${ico('right',14)}</button></span></div>`
 }
 function rankDialog(){
- const n=panelPref().rank,rows=current.full.map(f=>({...f,net:n===1?f.chg:fullChanges(current,f.id,n)})).filter(f=>f.net!=null).sort((a,b)=>Math.abs(b.net)-Math.abs(a.net));
- modal('基金净变化排行',`<p class="explain">${dateCN(current.date)} · ${n===1?'当日':'最近 '+n+' 条完整变化合计'} · ${asset}</p>${rows.map(f=>`<button class="watchLine" data-do="fund" data-v="${f.id}">${nameCell(f)}${flowValue(f.net)}</button>`).join('')||'<div class="fallback">该区间没有完整日变记录。</div>'}`)
+ const n=panelPref().rank,rows=rankedFunds(current,n);
+ modal('基金净变化排行',`<p class="explain">${dateCN(current.date)} · ${n===1?'当日':'最近 '+n+' 条完整变化合计'} · ${asset}</p>${rows.map(f=>`<button class="watchLine" data-do="fund" data-v="${f.id}">${nameCell(f)}${flowValue(f.net)}</button>`).join('')||'<div class="fallback">该区间没有日变完整且合计非零的基金。</div>'}`)
 }
 function watchWidget(){
  const arr=panelPref().watch[asset].map(i=>current.full[i]).filter(Boolean);
@@ -2256,16 +2323,6 @@ function pairPlot(container,rows,opts={}){
 
 
 // BTC / ETH synchronized view. The source workbook has two independent calendars.
-const duoScopes={
- us:['美国现货 ETF'],source:['原表汇总'],
- blackrock:['贝莱德',['IBIT'],['ETHA','ETHB']],
- fidelity:['富达',['FBTC'],['FETH']],
- grayscale:['灰度',['GBTC','BTC'],['ETHE','ETH']],
- bitwise:['Bitwise',['BITB'],['ETHW']],
- vaneck:['VanEck',['HODL'],['ETHV']],
- invesco:['景顺银河',['BTCO'],['QETH']],
- franklin:['富兰克林',['EZBC'],['EZET']]
-};
 const duoGroups={bothUp:'共同增持',bothDown:'共同减持',btcUp:'BTC 增 · ETH 减',ethUp:'BTC 减 · ETH 增',flat:'至少一方持平',missing:'未披露净变化'};
 const duoPresets=[['7','7 日'],['30','30 日'],['90','90 日'],['ytd','今年'],['all','全部']];
 const duoAssets=['BTC','ETH'];
@@ -2273,14 +2330,11 @@ let duo=null,duoData=null,duoSource=null,duoCache=new Map();
 function duoSeries(scope){
  if(duoSource!==db){duoCache.clear();duoSource=db}
  if(duoCache.has(scope))return duoCache.get(scope);
- const raw=scope==='source',spec=duoScopes[scope];
- const sides=duoAssets.map((a,i)=>{
+ const sides=duoAssets.map(a=>{
   const side=new Map();let prior=null;
   for(const [date,records] of db[a].lookup){
    const r=records.at(-1);
-   const list=raw?[]:r.full.filter(f=>f.region==='美国'&&(scope==='us'||spec[i+1].includes(f.code)));
-   const h=raw?r.total:sumProp(list,'hold');
-   const d=raw?r.delta:h==null?null:sumProp(list,'chg');
+   const {h,d}=scopeAmounts(a,r,scope);
    side.set(date,{h,d,rate:ratio(d,prior),col:r.col,dup:records.length>1});
    prior=h
   }
@@ -2715,11 +2769,11 @@ function flowTotals(rows){
  const list=rows.filter(r=>Number.isFinite(r.usd)&&Number.isFinite(r.d));
  let net=0,added=0,sold=0,units=0,plus=0,minus=0;
  for(const {usd,d} of list){
-  units+=d;net+=usd;
+  units+=toUnits(d);net+=usd;
   if(d>0){added+=usd;plus++}
   if(d<0){sold+=usd;minus++}
  }
- return {net:list.length?net:null,added:list.length?added:null,sold:list.length?sold:null,units:list.length?units:null,plus,minus,n:list.length}
+ return {net:list.length?net:null,added:list.length?added:null,sold:list.length?sold:null,units:list.length?units/1e8:null,plus,minus,n:list.length}
 }
 const flowScopes=()=>Object.entries(duoScopes).map(([k,v])=>[k,v[0]]);
 function flowFundName(scope,a){
@@ -2730,12 +2784,10 @@ const flowBucketCache=new Map();
 function flowSeries(a,scope){
  const id=a+'-'+scope;
  if(flowBucketCache.has(id))return flowBucketCache.get(id);
- const list=[],spec=duoScopes[scope],raw=scope==='source',codes=spec[a==='BTC'?1:2];
+ const list=[],raw=scope==='source';
  let prev='';
  for(const [date,group] of db[a].lookup){
-  const r=group.at(-1),funds=raw?[]:r.full.filter(f=>f.region==='美国'&&(!codes||codes.includes(f.code)));
-  const h=raw?r.total:sumProp(funds,'hold');
-  const d=raw?r.delta:h==null?null:sumProp(funds,'chg');
+  const r=group.at(-1),{h,d,funds}=scopeAmounts(a,r,scope);
   const price=priceAt(a,date),universe=raw?r.regions.slice().sort().join('|'):funds.filter(x=>x.hold!=null).map(f=>f.code).join('|');
   list.push({date,h,d,price,usd:dayDollars(d,price),boundary:!!prev&&universe!==prev,col:r.col,dup:group.length>1});
   prev=universe
@@ -3278,7 +3330,7 @@ function reviewFunds(a,scope,rows){
     f={id,code,name,region,units:0,usd:0,n:0,plus:0,minus:0,high:null,low:null};
     byId.set(id,f)
    }
-   attributed+=d;f.units+=d;f.usd+=usd;f.n++;
+   attributed+=toUnits(d);f.units+=toUnits(d);f.usd+=usd;f.n++;
    if(d>0){
     f.plus++;
     if(!f.high||usd>f.high.usd)f.high={date:row.date,usd,d}
@@ -3290,9 +3342,10 @@ function reviewFunds(a,scope,rows){
   // Subtract quantities daily before conversion to avoid rounding artifacts
   // when summing large dollar amounts across hundreds of days.
   if(skipped)omitted.push(row.date);
-  const gap=row.d-attributed;
+  const gap=(toUnits(row.d)-attributed)/1e8;
   residualUnits+=gap;residualUSD+=gap*row.price
  }
+ for(const f of byId.values())f.units/=1e8;
  return {items:[...byId.values()],residualUSD:n?residualUSD:null,residualUnits:n?residualUnits:null,n,omitted}
 }
 
@@ -3315,11 +3368,12 @@ function rvModel(a,scope,rows,options={}){
  const comparable=!!n&&now.n===n&&then.n===n;
  const key=options.unit==='units'?'units':'usd',money=key==='usd',unit=money?'USD':a;
  const currentValue=money?now.net:now.units,previousValue=money?then.net:then.units;
- const shift=comparable?currentValue-previousValue:null;
+ const difference=(a,b)=>money?a-b:(toUnits(a)-toUnits(b))/1e8;
+ const shift=comparable?difference(currentValue,previousValue):null;
  const last=new Map(before.items.map(f=>[f.id,f]));
  const items=after.items.map(f=>{
   const other=last.get(f.id),val=f[key],old=other?.[key]??null;
-  const change=comparable&&f.n===n&&other?.n===n?val-old:null;
+  const change=comparable&&f.n===n&&other?.n===n?difference(val,old):null;
   return {...f,val,old,other,change}
  });
  let positive=0,negative=0,peak=0;
@@ -3413,8 +3467,9 @@ function rvPoints(m,f,mode){
   const item=db[m.a].lookup.get(r.date).at(-1).full[f.id];
   const d=Number.isFinite(r.usd)&&Number.isFinite(item.hold)&&Number.isFinite(item.chg)?item.chg:null;
   const v=m.money?dayDollars(d,r.price):d;
-  if(v!==null)sum+=v;
-  return {date:r.date,y:v===null?null:mode==='total'?sum:v}
+  if(v!==null)sum+=m.money?v:toUnits(v);
+  const running=m.money?sum:sum/1e8;
+  return {date:r.date,y:v===null?null:mode==='total'?running:v}
  })
 }
 let rvObserver,rvDetail,rvReturnDate=null;

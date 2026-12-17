@@ -124,3 +124,106 @@ function run(fn){
 }
 test('网页统计卡片、只数切换及六个页面',()=>{run(views);for(const k of Object.keys(events))delete events[k];for(const k of Object.keys(listeners))delete listeners[k]});
 test('页面导航、浏览器前进后退与粘贴链接',()=>run(checks));
+
+function intervals(){
+ // Exercise the actual dialog callbacks, including the handoff to the
+ // historical table. The stub only supplies native form element properties.
+ render=()=>stateURL();
+ const previous=[document.querySelector,document.querySelectorAll];
+ const buttons=[-1,0,7,30,90].map(days=>({dataset:{days:String(days)}}));
+ const fields={};
+ const node=key=>fields[key]??=( {validity:{valid:true},showModal(){},scrollIntoView(){}} );
+ document.querySelector=node;
+ document.querySelectorAll=s=>s==='[data-days]'?buttons:[];
+ const open=(date,col,which=-1)=>{
+  current=dateSet(date).find(r=>r.col===col)||dateSet(date).at(-1);
+  page=which<0?0:2;
+  if(which>=0)fundId=which;
+  node('#intervalFund').value=String(which);
+  node('#intervalTo').value=date;
+  node('#intervalFrom').value=openingDate();
+  analyseRange();
+ };
+ const pick=n=>buttons.find(b=>+b.dataset.days===n).onclick();
+ const html=()=>node('#intervalData').innerHTML;
+ const detail=()=>node('[data-do="rangeDetail"]').onclick();
+ const cols=one=>historyItems(one).map(d=>d.col).reverse();
+ try{
+  asset='BTC';
+  for(const [n,end,pattern] of [[7,'2025-04-10',/−8,421\.90/],[30,'2025-05-14',/\+54,141\.74/],[90,'2025-08-12',/\+170,575\.42/]]){
+   open(end);pick(n);
+   const want=series().slice(current.index-n+1,current.index+1).map(r=>r.col);
+   assert.equal(want[0],'ACL');
+   assert.ok(html().includes('>'+n+' 条记录 ·'));
+   assert.match(html(),pattern);assert.match(html(),/从 ACL 列起/);
+   detail();assert.equal(page,1);assert.deepEqual(cols(false),want);
+   assert.match(screenURL(),/fromCol=ACL/);
+   initState();assert.deepEqual(cols(false),want);
+   assert.match(historyTable(),/从 ACL 列起/);
+  }
+  open('2025-04-02','ACJ');assert.match(html(),/截至 ACJ 列/);
+  pick(7);assert.match(html(),/−1,439\.70/);assert.match(html(),/截至 ACJ 列/);
+  detail();assert.match(location.hash,/toCol=ACJ/);
+  initState();assert.equal(cols(false).length,7);assert.equal(cols(false).at(-1),'ACJ');
+  open('2025-04-10');pick(7);
+  node('#intervalFund').value='2';node('#intervalFund').onchange();detail();
+  assert.equal(page,2);assert.equal(fundId,2);assert.equal(cols(true).length,7);
+  initState();assert.equal(cols(true)[0],'ACL');
+  open('2025-04-10');pick(7);
+  node('#includeDay').onclick();assert.match(html(),/>8 条记录/);assert.match(html(),/−10,292\.85/);
+  detail();assert.equal(cols(false)[0],'ACJ');assert.doesNotMatch(location.hash,/fromCol/);
+  open('2025-04-02','ACJ');pick(7);
+  node('#intervalFrom').value='2025-04-02';node('#intervalFrom').onchange();
+  detail();assert.deepEqual(cols(false),['ACJ','ACL']);assert.doesNotMatch(location.hash,/toCol/);
+  open('2025-04-10');pick(7);pick(0);detail();assert.ok(cols(false).includes('ACJ'));
+  open('2024-01-11');pick(7);assert.match(html(),/历史不足 7 条/);
+  location.hash='#asset=BTC&page=1&from=2025-04-02&to=2025-04-10&fromCol=ABX&toCol=ACJ';
+  initState();stateURL();assert.doesNotMatch(location.hash,/fromCol|toCol/);
+  assert.equal(cols(false).length,8);
+  changeAsset('ETH');assert.equal(hfrom,'');assert.equal(hto,'');
+  open('2026-12-16');pick(7);assert.match(html(),/−20,179\.42/);detail();
+  assert.equal(cols(false).length,7);
+ }finally{[document.querySelector,document.querySelectorAll]=previous}
+}
+
+function institutions(){
+ asset='BTC';current=dateSet('2024-08-01')[0];
+ assert.equal(current.extra[0],-9.8887);
+ assert.equal(current.gray,265.8406);
+ assert.equal(current.delta,-1373.20628539);
+ assert.match(msg(),/灰度产品日变合计 \+265\.8406/);
+ assert.match(lower(),/灰度持仓变化.*?\+265\.84.*?灰度原表汇总.*?−9\.89/);
+ assert.equal(flowSlice('BTC','grayscale',current.date,current.date)[0].d,current.gray);
+ assert.equal(duoSeries('grayscale').find(r=>r.date===current.date).BTC.d,current.gray);
+ for(asset of ['BTC','ETH']){
+  const codes=asset==='BTC'?['GBTC','BTC']:['ETHE','ETH'];
+  for(const r of series()){
+   const funds=r.full.filter(f=>codes.includes(f.code));
+   const valid=funds.filter(f=>f.chg!=null);
+   if(!valid.length||funds.every(f=>f.hold==null))assert.equal(r.gray,null);
+   else assert.ok(Math.abs(r.gray-valid.reduce((s,f)=>s+f.chg,0))<1e-7);
+  }
+  assert.deepEqual(series().filter(r=>r.date<='2026-12-16'&&r.grayDiff).map(r=>r.date),asset==='BTC'?['2024-08-01']:[]);
+ }
+}
+
+function ranks(){
+ for(const [coin,day,code] of [['BTC','2024-11-11','EZBC'],['ETH','2025-01-13','ETH']]){
+  asset=coin;current=dateSet(day)[0];
+  const id=S().funds.findIndex(f=>f.code===code);
+  assert.equal(fullChanges(current,id,7),0);
+  const rows=flowSlice(asset,'us',series()[current.index-6].date,day);
+  const m=rvModel(asset,'us',rows,{unit:'units'});
+  const item=m.items.find(f=>f.id===id);
+  assert.equal(item.units,0);assert.equal(item.share,null);
+  assert.equal(rvPoints(m,item,'total').at(-1).y,0);
+  assert.ok(!rankedFunds(current,7).some(f=>f.code===code));
+ }
+ asset='BTC';current=dateSet('2026-12-16')[0];
+ assert.equal(rankedFunds(current,1).find(f=>f.code==='MSBT').net,-0.00009);
+ assert.ok(rankedFunds(current,1).every(f=>f.net!==null&&f.net!==0));
+ assert.equal(rankedFunds(series()[0],7).length,0);
+}
+test('区间快捷选取、原列边界及明细分享',()=>run(intervals));
+test('机构口径核对并保留原表差异',()=>run(institutions));
+test('零净变化不进入排行，非零小额保留',()=>run(ranks));

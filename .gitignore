@@ -1,0 +1,6 @@
+*.xlsx
+*.xlsm
+*.xls
+*.tmp
+__pycache__/
+.market*.json

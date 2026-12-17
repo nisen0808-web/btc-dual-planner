@@ -1561,3 +1561,10 @@ dialog.rvModal{width:46rem}
  .rvRow .rvNow b,.rvRow .rvThen b,.rvRow .rvDiff b{font-size:clamp(.65rem,4.15cqw,.87rem)}
  .rvMini .rvRows .rvRow{grid-template-columns:minmax(0,.72fr) minmax(0,1.25fr)}
 }
+
+#main .customStats .statfoot{flex-wrap:wrap;row-gap:.16rem}
+#main .customStats .statfoot .holdingGap{color:#607184;font-size:calc(.75rem * var(--values));overflow-wrap:anywhere}
+.countMode{padding:.24rem .38rem;line-height:1.45;color:#536d7e;font-size:.75rem;gap:.28rem;border-radius:.34rem;background:#f3f6f8}
+.countMode:hover{background:var(--hover)}
+.rawOnly{display:block;color:var(--sub);font-size:.73rem}
+#main .counts{flex-wrap:wrap}

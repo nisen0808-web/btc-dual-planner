@@ -1,6 +1,6 @@
 # Phyrex · BTC 与 ETH 现货 ETF
 
-**[打开互动看板](https://nisen0808-web.github.io/btc-dual-planner/)** · **[BTC 与 ETH 对比](https://nisen0808-web.github.io/btc-dual-planner/#page=4)** · [BTC 历史查询](https://nisen0808-web.github.io/btc-dual-planner/#asset=BTC&page=1) · [ETH 历史查询](https://nisen0808-web.github.io/btc-dual-planner/#asset=ETH&page=1) · [自定义分析](https://nisen0808-web.github.io/btc-dual-planner/#page=3)
+**[打开互动看板](https://nisen0808-web.github.io/btc-dual-planner/)** · **[BTC 与 ETH 对比](https://nisen0808-web.github.io/btc-dual-planner/#page=4)** · **[资金分析](https://nisen0808-web.github.io/btc-dual-planner/#page=5)** · [BTC 历史查询](https://nisen0808-web.github.io/btc-dual-planner/#asset=BTC&page=1) · [ETH 历史查询](https://nisen0808-web.github.io/btc-dual-planner/#asset=ETH&page=1) · [自定义分析](https://nisen0808-web.github.io/btc-dual-planner/#page=3)
 
 持仓和增减量均按币种的枚数统计，日期采用纽约时间。
 
@@ -76,6 +76,24 @@
 打开[在线分析](https://nisen0808-web.github.io/btc-dual-planner/#page=3)，可组合多只基金，按日、周、月查看持仓、累计净变化或滚动均值。
 
 也可直接粘贴 Excel 里的「日期、数值」两列或「日期、持仓、净变化」三列。导入的自定义数据只在当前页面计算，刷新后清除。
+
+## 资金分析与机构对比
+
+[BTC 资金分析](https://nisen0808-web.github.io/btc-dual-planner/#page=5&asset=BTC) · [ETH 资金分析](https://nisen0808-web.github.io/btc-dual-planner/#page=5&asset=ETH) · [贝莱德双币对比](https://nisen0808-web.github.io/btc-dual-planner/#page=4&scope=blackrock&value=net)
+
+- 资金分析默认展示近 90 个自然日的美国现货 ETF。可以选择原表汇总或机构，以及任意起止日期。热力图支持按日、周、月查看，按周统计时周一开始。点选色块可查看完整金额、净变化及有效天数。
+- 按当日价累计的金额等于每天披露的净变化量乘以当日纽约时间 16:00 的 Binance 现货价格，再在选区内求和，按 1 USDT 约等于 1 美元估算。按最新报价折算则将同一批有效日的净变化量加总后，乘以最新可用报价。两者都只用于估值，无法还原产品的实际申赎和日内成交。
+- 在双币对比中选择「查看全部机构」，可同时比较贝莱德、富达、灰度、Bitwise、VanEck、景顺银河和富兰克林。先合计机构各产品当日已披露的净变化，再按各自币种的当日价估值。仅计算两边都有持仓、净变化和价格的共同日期。增持日合计只取正值，减持日合计只取负值，净变化包含两者。仅当两边同向且非零时显示金额绝对值的倍数。
+- 热力图与资金分析按纽约日期统计，同日多列取末列，无日期和缺少变化量或价格的记录不计入估值。历史记录及总览中的区间统计依旧按原表逐条显示。首次记录没有净变化时保留为空白。
+- 历史极值与百分位以所选区间的有效净变化量计算。持平、缺失和统计范围变化中断连续计数。背离按 3、5、10 或 20 个披露日滚动，比较起点到终点的价格和持仓变化方向。两者方向相反才计入，缺少数据或范围改变的窗口跳过。相邻窗口可以重叠。「仅看连续增减持」要求窗口内每天持仓变动及披露的日净变化均与整体持仓方向一致。
+- 分享链接保留币种、机构、起止日期、热力图周期、背离窗口和方向筛选。个人面板和自行导入的数据不会包含在链接中。
+
+## 自定义面板
+
+在「持仓总览」点「调整布局」，可拖动手柄、用前后箭头排序、添加或移除组件、改变宽度、撤销或另存为新面板。持仓走势、基金对比和基金明细支持调整高度。手机默认按单列展示，宽度设置在桌面生效。每套面板分别记住热力图周期和背离筛选，设置保存在当前浏览器。
+
+「自定义面板」可继续设置指标、字段、小数位、默认区间和自选基金。总览上添加的资金分析组件使用原表汇总和当前图表区间。
+
 
 ## 价格与估值
 

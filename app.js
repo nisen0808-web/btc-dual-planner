@@ -20,7 +20,7 @@ const paths={
  more:'M5 12h.2m6.8 0h.2m6.8 0h.2',close:'M6 6l12 12M6 18 18 6', lock:'M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0v3m-4 5v2'};
 const ico=(i,size=18)=>`<svg aria-hidden="true" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="${paths[i]}"/></svg>`;
 function coin(k){return `<svg class="coin" viewBox="0 0 32 32" aria-hidden="true">${k=='BTC'?'<circle cx="16" cy="16" r="16" fill="#F69A1A"/><path fill="white" transform="rotate(14 16 16)" d="M9 7.8h4V4.6h2.1v3.2h2V4.6h2.1V8c6.2.8 6.4 6.3 2.7 7.7 4.8 1.2 4 8.3-2.7 8.5v3.2h-2v-3.1h-2.1v3.1H13v-3.1H8.5l.5-2.8h1.6c.7 0 1-.3 1-1v-9c0-.6-.4-1-1.2-1H9zM15.2 10.3v4.4c6.4.2 6.3-4.6 0-4.4Zm0 6.8v4.5c7.6.3 7.7-4.7 0-4.5Z"/>':'<circle cx="16" cy="16" r="16" fill="#657CED"/><path fill="#FFF" d="m16 3 8 13-8 4.7L8 16Zm0 19 8-4.7L16 29 8 17.3Z"/><path fill="#bccaff" d="m16 3 8 13-8 4.7Zm0 19 8-4.7L16 29Z"/><path fill="#8ea1fa" d="m16 12 8 4-8 4.7L8 16Z" opacity=".7"/>'}</svg>`}
-const navs=['持仓总览','历史记录','基金追踪','自定义分析','<span class="duoLong">BTC / ETH 对比</span><span class="duoShort">双币对比</span>'],PURPLE='#265a84',POS='#209678',NEG='#d75a6a',palette=['#315c7c','#5f879d','#649e96','#a5bbc6','#a9aaa2','#d3dbe1'];
+const navs=['持仓总览','历史记录','基金追踪','自定义分析','<span class="duoLong">BTC / ETH 对比</span><span class="duoShort">双币对比</span>','资金分析'],PURPLE='#265a84',POS='#209678',NEG='#d75a6a',palette=['#315c7c','#5f879d','#649e96','#a5bbc6','#a9aaa2','#d3dbe1'];
 const aliases={GBTC:'灰度',BTC:'灰度迷你',IBIT:'贝莱德',FBTC:'富达',ARKB:'ARK 21Shares',BITB:'Bitwise',HODL:'VanEck',BRRR:'Valkyrie',BTCO:'景顺银河',EZBC:'富兰克林',DEFI:'Hashdex',MSBT:'摩根士丹利',BTCW:'WisdomTree 美国','BTCW / WBIT':'WisdomTree 全球','3042 / 83042 / 9042':'华夏比特币',BRRAP:'博时 HashKey','03439 / 09439':'嘉实比特币',BTCC:'Purpose','BTCX.B':'CI Galaxy',BTCQ:'3iQ',EBIT:'Evolve',BTCE:'ETC Group',ETHE:'灰度',ETH:'灰度迷你',ETHA:'贝莱德',ETHB:'贝莱德',FETH:'富达',ETHW:'Bitwise',ETHV:'VanEck',EZET:'富兰克林',QETH:'景顺银河',TETH:'21Shares','3046/83046/9046':'华夏 ETH','03009/09009':'博时 HashKey','03179/09179':'嘉实 ETH'};
 const short=f=>Object.hasOwn(aliases,f.code)?aliases[f.code]:f.name;
 
@@ -42,7 +42,7 @@ function paintType(){
 }
 function fitValues(){
  if(!document.documentElement)return;
- const items=$$('.duoVal>.valuation,.stat>.valuation,.rankCash>.valuation,.labKpi>.valuation,.labFacts .valuation,.duoVal>span,.duoStats strong,.labKpi strong,.labFacts strong,.number > b,.rankLine strong,.watchRow>span:not(.watchFund),.cmpItem strong,.periodFigure,.pairRow .between>:last-child,.statExample strong,.pmSum strong,.ordered b,.intervalStat b,.dateLink>span');
+ const items=$$('.fxVal,.fxCell>.valuation,.fxCell>.cashColumn,.sgCard>b,.duoVal>.valuation,.stat>.valuation,.rankCash>.valuation,.labKpi>.valuation,.labFacts .valuation,.duoVal>span,.duoStats strong,.labKpi strong,.labFacts strong,.number > b,.rankLine strong,.watchRow>span:not(.watchFund),.cmpItem strong,.periodFigure,.pairRow .between>:last-child,.statExample strong,.pmSum strong,.ordered b,.intervalStat b,.dateLink>span');
  items.forEach(x=>x.style.removeProperty('font-size'));
  const changes=[];
  for(const el of items){
@@ -92,6 +92,7 @@ function chartPadding(labels,width){
 const githubHome='https://nisen0808-web.github.io/btc-dual-planner/';
 function onPages(){return location.hostname==='nisen0808-web.github.io'&&location.pathname.startsWith('/btc-dual-planner/')}
 function screenURL(){
+ if(page===5)return githubHome+'#'+insightParams().toString();
  if(page===4)return githubHome+'#'+duoParams().toString();
  if(onPages())return location.origin+location.pathname+location.hash;
  return githubHome
@@ -99,6 +100,11 @@ function screenURL(){
 async function shareRecord(){
  if(page===3&&labCfg.custom){toast('自定义数据仅供本页使用。');return}
  const url=screenURL();
+ if(page===5){
+  try{await navigator.clipboard.writeText(url);toast('已复制资金分析链接。')}
+  catch{modal('分享资金分析',`<p class="explain">包含币种、统计范围和日期区间。</p><input class="field sharePath" aria-label="资金分析链接" readonly value="${esc(url)}">`);$('.sharePath').select()}
+  return
+ }
  if(page===4){
   try{await navigator.clipboard.writeText(url);toast('已复制 BTC 与 ETH 对比链接。')}
   catch{modal('分享 BTC 与 ETH 对比',`<p class="explain">包含对比范围、日期、图表及方向筛选。</p><input class="field sharePath" aria-label="对比链接" readonly value="${esc(url)}">`);$('.sharePath').select()}
@@ -138,6 +144,7 @@ function analyseRange(){
   const amt=flowValue(sumProp(vs,'v')),deltaH=diff(hs.at(-1)?.h,hs[0]?.h);
   const extreme=(t,x)=>`<div class="intervalStat"><small>${t}</small>${x?`<button class="dateLink" data-when="${x.r.index}">${flowValue(x.v)}<small>${x.r.date} ${x.r.dup?'· '+x.r.col:''} ${ico('right',13)}</small></button>`:'<b>—</b>'}</div>`;
   const card=(t,v,sub)=>`<div class="intervalStat"><small>${t}</small><b>${v}</b><small>${sub}</small></div>`;
+  const cash=flowTotals(vs.map(x=>({d:x.v,usd:dayDollars(x.v,priceAt(asset,x.r.date))})));
   const notes=['净变化只累计有值的日变，持仓差使用区间内首末两笔已披露持仓。'];
   if(list.some(r=>r.dup))notes.push('同日多条记录分别计入。');
   if(id<0&&asset==='BTC'&&new Set(list.map(r=>r.regions.join(','))).size>1)notes.push('期间披露地区有变化。');
@@ -145,6 +152,7 @@ function analyseRange(){
   $('#intervalData').innerHTML=`<div class="rangeUnit"><span>${digits(list.length)} 条记录 · 日变有效 ${digits(vs.length)} 条</span><span>单位 ${asset}</span></div><div class="rangeGrid">
    ${card('区间净变化',amt,'逐日净变化累计')}${card('首末持仓差',hs.length>1?flowValue(deltaH):'—',hs.length?hs[0].r.date+' 至 '+hs.at(-1).r.date:'无持仓')}
    ${card('增持合计',vs.length?flowValue(sumProp(pos,'v')??0):'—',digits(pos.length)+' 条增持记录')}${card('减持合计',vs.length?flowValue(sumProp(neg,'v')??0):'—',digits(neg.length)+' 条减持记录')}
+   ${card('按当日价累计',flowColored(cash.net),'历史估值 · '+digits(cash.n)+' 条') }${card('按最新报价折算',usdValue(cash.units,asset,'column'),'同一批可估值记录') }
    ${extreme('最大单日增持',up)}${extreme('最大单日减持',down)}</div><p class="rangeNotes">${notes.join('')}</p>`;
   fitValues();$$('[data-when]').forEach(b=>b.onclick=()=>{if(id>=0)fundId=id;clearFilters();moveTo(series()[+b.dataset.when],id>=0?2:0,true)})
  };
@@ -232,13 +240,14 @@ const S=()=>db[asset],series=()=>S().days,latest=()=>series().at(-1),dateSet=(s)
 function initState(){
  const h=new URLSearchParams(location.hash.slice(1));
  if(h.get('asset')==='ETH')asset='ETH';
- if(['0','1','2','3','4'].includes(h.get('page')))page=+h.get('page');
+ if(['0','1','2','3','4','5'].includes(h.get('page')))page=+h.get('page');
  const rec=S().all.find(r=>r.col===h.get('col')&&(r.date||'undated')===h.get('date'));
  current=rec??dateSet(h.get('date')).at(-1)??latest();
  let fund=+h.get('fund');fundId=h.has('fund')&&S().funds[fund]?fund:2;
- if(['0','1','3','6','12'].includes(h.get('range')))period=+h.get('range');if(page===3)labFromParams(h);if(page===4){duoRead(h);current=lastOn(duo.to)||current}
+ if(['0','1','3','6','12'].includes(h.get('range')))period=+h.get('range');if(page===3)labFromParams(h);if(page===5)insightRead(h);if(page===4){duoRead(h);current=lastOn(duo.to)||current}
 }
 function stateURL(){
+ if(page===5){try{history.replaceState(null,'','#'+insightParams().toString())}catch{}return}
  if(page===4){try{history.replaceState(null,'','#'+duoParams().toString())}catch{}return}
  try{const h=new URLSearchParams({asset,date:current.date||'undated',col:current.col,page,range:period});if(page===2)h.set('fund',fundId);labLinkParams(h);history.replaceState(null,'','#'+h.toString())}catch{}
 }
@@ -462,9 +471,9 @@ function historyTable(one=false){
  <div class="histFilters"><label for="hfrom">日期范围</label><input aria-label="开始日期" type="date" class="field" id="hfrom" min="${S().start}" max="${S().end}" value="${hfrom}"><span class="muted">至</span><input type="date" class="field" aria-label="结束日期" id="hto" min="${S().start}" max="${S().end}" value="${hto}">
  ${opt('filter',[['all','全部记录'],['inc','净增持'],['dec','净减持'],['flat','零变化'],['checks','需留意的记录'],...(S().loose.length?[['loose','未标日期']]:[])],filter,'记录类型')}${button('resetFilters','重置','','plain micro')}</div>
  ${hfrom&&hto&&hfrom>hto?'<div class="invalid plainInfo small">开始日期不能晚于结束日期。</div>':''}
- </div><div class="scroller"><table><thead><tr><th>${h('date','纽约日期')}</th><th>${h('total','持仓量 ('+asset+')')}</th><th>${h('delta','净变化')}</th>${one?'<th>持仓占比</th>':`<th>${h('seven','近 7 个交易日')}</th><th>${h('month','月内变化')}</th><th>增 / 减 / 平</th>`}<th>原列</th><th>查看</th></tr></thead><tbody>
- ${a.map(r=>{const f=r.full[fundId],c=r===current;return `<tr class="${c?'picked':''}" data-do="${one?'gotoFund':'record'}" data-v="${r.index}" tabindex="0"><td class="histDates">${r.date||'未标日期'}${r.dup?'<span class="flag amber">'+r.col+'</span>':r.index===0?'<span class="flag">初始</span>':r.reasons.length?'<span class="flag amber">注</span>':''}</td><td>${num(one?f.hold:r.total)}</td><td>${flowValue(one?f.chg:r.delta)}</td>${one?' <td>'+pct(f.share)+'</td>':`<td>${flowValue(r.seven)}</td><td>${flowValue(r.month)}</td><td>${r.delta==null?'—':distribution(r).join(' / ')}</td>`}<td class="muted">${r.col}</td><td><button class="linky" data-do="record" data-v="${r.index}">当日明细</button></td></tr>`}).join('')||'<tr><td colspan="8"><div class="fallback">所选范围内没有记录。<br>未披露的日期不会自动补值。</div></td></tr>'}
- </tbody></table></div><div class="between tablebottom"><span>${S().start} 至 ${S().end} · ${one?'按基金原始列展示':'按原始记录逐条展示'}</span>${pager(rows.length,pageNo)}</div></section>`
+ </div><div class="scroller"><table><thead><tr><th>${h('date','纽约日期')}</th><th>${h('total','持仓量 ('+asset+')')}</th><th>${h('delta','净变化')}</th><th>当日价格 (USDT)</th><th>当日估值 (USD)</th>${one?'<th>持仓占比</th>':`<th>${h('seven','近 7 个交易日')}</th><th>${h('month','月内变化')}</th><th>增 / 减 / 平</th>`}<th>原列</th><th>查看</th></tr></thead><tbody>
+ ${a.map(r=>{const f=r.full[fundId],c=r===current;return `<tr class="${c?'picked':''}" data-do="${one?'gotoFund':'record'}" data-v="${r.index}" tabindex="0"><td class="histDates">${r.date||'未标日期'}${r.dup?'<span class="flag amber">'+r.col+'</span>':r.index===0?'<span class="flag">初始</span>':r.reasons.length?'<span class="flag amber">注</span>':''}</td><td>${num(one?f.hold:r.total)}</td><td>${flowValue(one?f.chg:r.delta)}</td><td>${usdText(priceAt(asset,r.date))}</td><td>${flowColored(dayDollars(one?f.chg:r.delta,priceAt(asset,r.date)))}</td>${one?' <td>'+pct(f.share)+'</td>':`<td>${flowValue(r.seven)}</td><td>${flowValue(r.month)}</td><td>${r.delta==null?'—':distribution(r).join(' / ')}</td>`}<td class="muted">${r.col}</td><td><button class="linky" data-do="record" data-v="${r.index}">当日明细</button></td></tr>`}).join('')||'<tr><td colspan="${one?8:10}"><div class="fallback">所选范围内没有记录。<br>未披露的日期不会自动补值。</div></td></tr>'}
+ </tbody></table></div><div class="between tablebottom"><span>${S().start} 至 ${S().end} · ${one?'按基金原始列展示':'按原始记录逐条展示'} · 小字按最新报价折算</span>${pager(rows.length,pageNo)}</div></section>`
 }
 function calView(start=false){
  if(start)month=(current.date||S().end).slice(0,7);
@@ -487,17 +496,17 @@ function help(){
  <h3>历史覆盖范围</h3><p>BTC 早期包括美国、全球、香港、加拿大及德国的产品，自 2025 年 9 月 22 日起只披露美国的持仓。ETH 包括美国和香港。不同日期的覆盖范围可能变化，不能把总持仓的每次变化都视作买卖。</p>
  <h3>自定义分析</h3><p>选择多只基金合并计算，或从 Excel 粘贴数据。移动平均与滚动合计使用连续完整的记录、周或月。图上点选某一期可定位到明细。基金方案保存到当前浏览器，导入的自定义序列不保存、不上传。</p><h3>字号与数字显示</h3><p>点顶部的 Aa 分别调节页面字号和数字字号，设置只在本浏览器生效。数量按千分位显示。日历格内的数量取整，悬停或选中可查看精确值。</p><h3>自定义面板</h3><p>使用「自定义面板」挑选组件和指标，拖动或用箭头排列，选择宽度后保存。点击「+」以当前面板为基础新建方案。已保存的布局仅保留在当前浏览器。日期和币种在各布局间沿用，手动切换图表区间会保存至当前布局。</p><h3>统计方法</h3><p>总持仓和当日变化取原表汇总。近 7 个交易日对最近七条带日期记录中的变化求和，百分比以窗口前一条持仓为基数。本周从周一累加变化，月内、年内和上市以来用总持仓之差。首月、首年从初始持仓算起。数据不足时显示「—」。</p>
  <p>初始日只列持仓。增减持只数按原始精度统计，空白不当成零。部分基金的变化为零、持仓为空，因此变化统计的基金数可能多于持仓披露数。占比按当日已披露基金持仓之和计算。总览中小图为最近 25 条记录，主图可点选日期，图表区间截至所选日。美国未披露的几天仅保留局部持仓，趋势线留空。MA7、MA20 分别取最近 7、20 条完整持仓的平均值。日历累计当月原表日变，可与按持仓差计算的月内指标不同。排行按净变化绝对值排列，7 日与 30 日按最近 7 或 30 条完整日变累加。</p>
- ${marketExplanation()}<h3>原表核对</h3><p>同一日期有多条记录时，按原表列顺序显示。没有表头的记录单列，不推算日期、不纳入按日累计。</p>${a.lookup.get('2025-04-02')?.length>1?option('duplicate','calendar','BTC · 2025-04-02','查看同日两条不同记录'):''}${a.loose.map((r,i)=>option('loose','table','BTC · 未标日期的 '+r.col+' 列','持仓 '+num(r.total)+' BTC',i)).join('')}
+ ${flowMethod()}${marketExplanation()}<h3>原表核对</h3><p>同一日期有多条记录时，按原表列顺序显示。没有表头的记录单列，不推算日期、不纳入按日累计。</p>${a.lookup.get('2025-04-02')?.length>1?option('duplicate','calendar','BTC · 2025-04-02','查看同日两条不同记录'):''}${a.loose.map((r,i)=>option('loose','table','BTC · 未标日期的 '+r.col+' 列','持仓 '+num(r.total)+' BTC',i)).join('')}
  ${option('checks','info','查看需留意的记录','同日多列、统计范围变化及较大差异')}<p style="margin-top:12px">公开数据按已披露的统计日期展示。自选和布局只保存在当前浏览器，分享链接不会包含个人设置。</p></div>`)
 }
 function render(){
  const lastOffset=rememberScroll();
- $('#nav').innerHTML=[0,4,1,2,3].map(i=>`<button data-do="page" data-v="${i}" class="${page===i?'active':''}" ${page===i?'aria-current="page"':''}>${navs[i]}</button>`).join('');
+ $('#nav').innerHTML=[0,4,5,1,2,3].map(i=>`<button data-do="page" data-v="${i}" class="${page===i?'active':''}" ${page===i?'aria-current="page"':''}><span class="wideNav">${navs[i]}</span><span class="miniNav">${['总览','历史','基金','自定义','双币对比','资金分析'][i]}</span></button>`).join('');
  $('#actions').innerHTML=`<button data-do="font" class="plain fontTrigger" title="字体大小" aria-label="字体大小"><b>Aa</b><span class="desk">字号</span></button><button data-do="help" aria-label="数据说明" class="plain" title="数据说明">${ico('book',18)}<span class="desk">数据说明</span></button><button data-do="share" class="plain" title="复制当前日期链接" aria-label="复制当前日期链接">${ico('copy',18)}<span class="desk">分享</span></button>${wallButton()}`;
  $('#duoChart')?._pairDispose?.();
- $('#main').innerHTML=page===4?duoPage():heading()+quoteStrip()+(page===3?labPage():page===0?overview():page===1?historyTable():fundPage());
+ $('#main').innerHTML=page===5?insightPage():page===4?duoPage():heading()+quoteStrip()+(page===3?labPage():page===0?overview():page===1?historyTable():fundPage());
  $('#foot').innerHTML=`<div>数据整理与维护 <a href="https://x.com/PhyrexNi" target="_blank" rel="noopener noreferrer">@PhyrexNi</a></div><div class="row"><span>数据截至 ${S().end} · 纽约时间</span><button class="sourceBtn" data-do="help">${ico('info',15)}数据说明</button></div>`;$('#foot').className='wrap between';
- document.title=page===4?`BTC 与 ETH 对比 · ${duo.to} | Phyrex 现货 ETF 数据库`:`${asset} · ${current.date||current.col} | Phyrex 现货 ETF 数据库`;stateURL();plot();bindRing();afterRender(lastOffset);viewMount()
+ document.title=page===5?asset+' 资金分析 · '+insight.to+' | Phyrex 现货 ETF 数据库':page===4?`BTC 与 ETH 对比 · ${duo.to} | Phyrex 现货 ETF 数据库`:`${asset} · ${current.date||current.col} | Phyrex 现货 ETF 数据库`;stateURL();plot();bindRing();afterRender(lastOffset);viewMount()
 }
 function bindRing(){
  const groups=$$('.shares button'),arcs=$$('[data-arc]');if(!groups.length)return;
@@ -515,7 +524,17 @@ document.addEventListener('click',e=>{
  switch(action){
   default:panelEvents(action,v,i);break;
   case 'home':e.preventDefault();moveTo(latest(),0,true);break;
-  case 'page':if(i===4&&page!==4){
+  case 'page':
+  if(i===5&&page!==5){
+   const config=page===4?{scope:duo.scope,from:duo.from,to:duo.to}:insight&&current.date===lastOn(insight.to)?.date?insightParams():{};
+   insightRead(new URLSearchParams(config))
+  }
+  if(i===4&&page===5){
+   const base=duoSeries(insight.scope)[0]?.date;
+   if(insight.to>=base)duoRead(new URLSearchParams({scope:insight.scope,from:insight.from<base?base:insight.from,to:insight.to}));
+   else{duoRead(new URLSearchParams({scope:insight.scope,to:S().end}));toast('所选时段早于共同持仓起始日，已显示最新对比。')}
+   current=lastOn(duo.to)||current
+  }else if(i===4&&page!==4){
    if(!duo||duoData?.last?.date!==current.date&&duo.to!==current.date){
      const cfg=new URLSearchParams();if(duo)cfg.set('scope',duo.scope);
      duoRead(cfg)
@@ -526,7 +545,7 @@ document.addEventListener('click',e=>{
   case 'font':sizePicker();break;
   case 'interval':analyseRange();break;
   case 'share':shareRecord();break;
-  case 'help':if(page===4)duoAbout();else help();break;
+  case 'help':if(page===5)insightMore();else if(page===4)duoAbout();else help();break;
   case 'close':close();pending=null;break;
   case 'asset':changeAsset(v);break;
   case 'cal':calView(true);break;
@@ -593,7 +612,8 @@ Object.assign(paths,{
 });
 const WIDGETS={
  trend:['持仓走势','chart',4],rank:['增减持排行','rank',2],shares:['持仓分布','pie',2],calendar:['增减持日历','calendar',2],watch:['自选基金','star',2],
- table:['基金持仓明细','table',6],compare:['基金对比','daily',4],pair:['双币速览','dual',3],flows:['持仓变化','bars',3],regions:['地区与机构','world',3]
+ table:['基金持仓明细','table',6],compare:['基金对比','daily',4],pair:['双币速览','dual',3],flows:['持仓变化','bars',3],regions:['地区与机构','world',3],
+ heat:['资金流热力图','grid',6],extremes:['历史极值','rank',6],diverge:['价量背离','dual',6]
 };
 const METRICS={
  total:['总持仓量','wallet',PURPLE,'#f0edff','按原表汇总'],delta:['当日净变化','daily','#3882ed','#eaf2ff','相对前次'],
@@ -618,7 +638,9 @@ function sanitizeView(v){
  if(!v||!Array.isArray(v.items)||!Array.isArray(v.metrics)||typeof v.name!=='string'||!v.name.trim())throw Error();
  const base=createView([0,1,2].includes(v.type)?v.type:0);
  const okKeys=(list,ref)=>[...new Set((Array.isArray(list)?list:[]).filter(k=>typeof k==='string'&&Object.hasOwn(ref,k)))];
- const items=okKeys(v.items.map(x=>x.key),WIDGETS).map(key=>{const w=v.items.find(x=>x.key===key).w;return {key,w:[2,3,4,6].includes(w)?w:WIDGETS[key][2]}});
+ const items=okKeys(v.items.map(x=>x.key),WIDGETS).map(key=>{const w=v.items.find(x=>x.key===key).w;const item={key,w:[2,3,4,6].includes(w)?w:WIDGETS[key][2]};
+  if(['trend','compare','table'].includes(key)&&['short','tall'].includes(v.items.find(x=>x.key===key).height))item.height=v.items.find(x=>x.key===key).height;
+  return item});
  const metrics=okKeys(v.metrics,METRICS).slice(0,8),fields=okKeys(v.fields,FIELDS);
  if(!items.length&&!metrics.length)throw Error();
  const valid=(ids,a)=>Array.isArray(ids)?[...new Set(ids.filter(x=>Number.isInteger(x)&&db[a].funds[x]))]:[];
@@ -626,7 +648,7 @@ function sanitizeView(v){
  if([0,1,3,6,12].includes(v.period))out.period=v.period;
  if([2,4,6].includes(v.dp))out.dp=v.dp;
  if([1,7,30].includes(v.rank))out.rank=v.rank;
- out.priceLine=v.priceLine!==false;
+ out.priceLine=v.priceLine!==false;out.research=cleanResearch(v.research);
  if(Array.isArray(v.ma))out.ma=[7,20].filter(n=>v.ma.includes(n));
  for(const a of ['BTC','ETH']){
   const w=valid(v.watch?.[a],a);if(w.length)out.watch[a]=w;
@@ -645,13 +667,14 @@ function panelPref(){return panels.views[panels.active]}
 function persistPanels(){try{localStorage.setItem(layoutsKey,JSON.stringify(panels));return true}catch{toast('浏览器未允许保存布局，改动仅在本次打开期间有效。');return false}}
 function selectLayout(i,txt=''){
  if(!panels.views[i])return;
+ inlineLayout=null;
  panels.active=i;period=panelPref().period;sort='hold';desc=true;include=false;region=query='';draft=null;
  close();render();if(persistPanels()&&txt)toast(txt);
  const active=$('.layoutTabs .selectedView'),rail=$('.layoutTabs');if(active&&rail)rail.scrollLeft=Math.max(0,active.offsetLeft-rail.offsetLeft-16);
 }
 function panelBar(){
  return `<div class="layoutBar"><div class="layoutTabs" aria-label="面板方案">${panels.views.map((p,j)=>`<button data-do="view" data-v="${j}" class="${j===panels.active?'selectedView':''}" aria-pressed="${j===panels.active}" title="${esc(p.name)}">${ico(['home','calendar','daily'][p.type],16)}<span>${esc(p.name)}</span></button>`).join('')}${square('newView','plus','新建面板')}</div>
- <div class="row viewTools">${button('interval','区间统计','calendar','plain quickRange')}${opt('decimals',[[2,'2 位小数'],[4,'4 位小数'],[6,'6 位小数']],panelPref().dp,'持仓及变化小数位')}${button('editView','自定义面板','settings','editView')}</div></div>`
+ <div class="row viewTools">${button('interval','区间统计','calendar','plain quickRange')}${opt('decimals',[[2,'2 位小数'],[4,'4 位小数'],[6,'6 位小数']],panelPref().dp,'持仓及变化小数位')}<button type="button" class="btn quickEdit" data-layout="start" aria-label="调整布局" title="在总览拖动组件、调整尺寸">${ico('grid',16)}<span>调整布局</span></button>${button('editView','自定义面板','settings','editView')}</div></div>`
 }
 function hintText(t){return `<span class="muted hintText">${esc(t)}</span>`}
 function cardMetric(r,k){
@@ -710,17 +733,208 @@ function extraPanel(key){
  const h=lower().split('<section class="panel">')[key==='flows'?1:2].split('</section>')[0];return h
 }
 function widgetBody(key){
+ if(['heat','extremes','diverge'].includes(key))return insightWidget(key);
  return ({trend:()=>chartBox('持仓走势'),rank:dailyRank,shares:breakdown,calendar:monthWidget,watch:watchWidget,table:fundTable,compare:compareWidget,pair:pairWidget,flows:()=>extraPanel('flows'),regions:()=>extraPanel('regions')})[key]()
 }
 function overview(){
- const p=panelPref();return panelBar()+msg()+customStats()+`<div class="workGrid ${p.compact?'tight':''}">${p.items.map(({key,w})=>{
+ const live=inlineLayout?.view===panelPref(),p=live?inlineLayout:panelPref();
+ return (live?layoutTools():panelBar())+msg()+customStats()+`<div class="workGrid ${p.compact?'tight':''} ${live?'layoutEditing':''}">${p.items.map(({key,w,height},i)=>{
   let s=widgetBody(key);
   if(!['shares','table','trend'].includes(key))s=`<section class="panel">${s}</section>`;
-  return `<div class="workTile tile-${key}" style="--span:${w}" data-widget="${key}">${s}</div>`
- }).join('')}</div>`
+  if(live)s=layoutTile(p.items[i],i)+s.replace('<section ','<section inert ');
+  return `<div class="workTile tile-${key}" style="--span:${w}" data-widget="${key}" data-height="${height||'auto'}">${s}</div>`
+ }).join('')||'<div class="layoutEmpty">可从「添加组件」选择图表或明细。</div>'}</div>`
 }
 
 
+
+
+// The edit session owns only positions, density and sizes, never the stored view.
+let inlineLayout=null,layoutDrag=null;
+const layoutWidths=[2,3,4,6];
+function layoutTools(){
+ const p=inlineLayout;
+ const available=Object.keys(WIDGETS).filter(k=>!p.items.some(o=>o.key===k));
+ return `<section class="layoutTools" aria-label="调整面板布局">
+ <div class="layoutRow"><strong>调整布局 <span>·　${esc(p.view.name)}</span></strong>
+ <button type="button" data-layout="cancel" class="btn micro plain">取消</button>
+ <button type="button" data-layout="copy" class="btn micro">另存为</button>
+ <button type="button" data-layout="save" class="btn micro primary">保存布局</button></div>
+ <div class="layoutRow layoutOptions">
+ <select class="field" aria-label="添加组件" data-layout="add" ${available.length?'':'disabled'}>${opts([['',available.length?'＋ 添加组件':'已添加全部'],...available.map(k=>[k,WIDGETS[k][0]])],'')}</select>
+ <label><input type="checkbox" data-layout="tight" ${p.compact?'checked':''}>紧凑</label>
+ <button type="button" class="btn micro plain" data-layout="undo" ${p.steps.length?'':'disabled'}>撤销</button>
+ <small>拖动左侧手柄排序，或用箭头前后移动。<span>拖动右侧边缘可调整宽度。</span></small>
+ </div></section>
+ <small class="layoutMobileNote">拖动手柄或点击箭头排序。手机上每个组件单独一行，宽度设置在桌面生效。</small>`
+}
+function layoutTile(item,index){
+ const {key,w,height}=item,title=WIDGETS[key][0];
+ const button=(op,label,icon,off=false)=>`<button type="button" data-layout="${op}" aria-label="${label}${title}" title="${label}" ${off?'disabled':''}>${ico(icon,16)}</button>`;
+ const resizable=['trend','compare','table'].includes(key);
+ return `<div class="layoutTileBar" role="group" aria-label="${title}布局">
+ <button type="button" class="layoutGrip" data-layout="grip" title="拖动排序或用方向键前后移动" aria-label="拖动或用方向键移动${title}" aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown">${ico('drag',20)}<span>${index+1}</span></button>
+ ${button('prev','前移','left',index===0)}${button('next','后移','right',index===inlineLayout.items.length-1)}
+ <select class="field" data-layout="width" aria-label="${title}桌面宽度" title="桌面宽度">${opts(layoutWidths.map(n=>[n,widthLabels[n]]),w)}</select>
+ ${resizable?`<select class="field" data-layout="height" aria-label="${title}高度" title="高度">${opts([['auto','自动高度'],['short','较矮'],['tall','加高']],height||'auto')}</select>`:''}
+ ${button('remove','移除','cross')}</div>
+ <div class="layoutSizer" role="slider" tabindex="0" title="左右拖动调整宽度" aria-label="调整${title}宽度" aria-valuemin="1" aria-valuemax="4" aria-valuenow="${layoutWidths.indexOf(w)+1}" aria-valuetext="${widthLabels[w]}" data-layout="resize"></div>`
+}
+function layoutRepaint(key='',control='grip'){
+ render();
+ const field=$(key?'[data-widget="'+key+'"] [data-layout="'+control+'"]':'[data-layout="'+control+'"]');
+ if(!field)return;
+ const target=field.disabled?field.closest('[data-widget]')?.querySelector('[data-layout="grip"]')||$('[data-layout="save"]'):field;
+ target?.focus({preventScroll:true});
+ const box=target?.getBoundingClientRect();
+ if(box&&key&&(box.top<($('.layoutTools')?.offsetHeight||0)+8||box.bottom>window.innerHeight-10))
+  target.closest('[data-widget]')?.scrollIntoView({block:'start'})
+}
+function layoutApply(items,compact,key,control){
+ const p=inlineLayout;
+ p.steps.push({items:p.items,compact:p.compact});if(p.steps.length>40)p.steps.shift();
+ p.items=items;p.compact=compact;
+ layoutRepaint(key,control)
+}
+function layoutChange(key,op,value,focus=op){
+ const p=inlineLayout;if(!p||p.view!==panelPref())return;
+ const items=dup(p.items),i=items.findIndex(o=>o.key===key),item=items[i];
+ if(op==='add'){
+  if(i>=0||!Object.hasOwn(WIDGETS,key))return;
+  items.push({key,w:WIDGETS[key][2]});focus='grip'
+ }else if(!item)return;
+ else if(op==='remove'){
+  if(items.length===1&&!p.view.metrics.length){toast('请至少保留一个组件或一个指标。');return}
+  items.splice(i,1);key=items[Math.min(i,items.length-1)]?.key||'';focus=key?'grip':'add'
+ }else if(op==='width'){
+  if(!layoutWidths.includes(+value)||item.w===+value)return;
+  item.w=+value
+ }else if(op==='height'){
+  if(value==='auto')delete item.height;
+  else if(['short','tall'].includes(value))item.height=value;
+  else return
+ }else if(['prev','next','drop'].includes(op)){
+  const to=op==='drop'?items.findIndex(o=>o.key===value):i+(op==='prev'?-1:1);
+  if(to<0||to>=items.length||to===i)return;
+  items.splice(to,0,items.splice(i,1)[0])
+ }else return;
+ layoutApply(items,p.compact,key,focus)
+}
+function layoutCommit(newName){
+ const p=inlineLayout;if(!p||p.view!==panelPref())return;
+ const copy=newName!==undefined;
+ if(copy){
+  if(panels.views.length>=24){toast('最多可保存 24 套面板。');return}
+  const error=!newName.trim()?'请输入面板名称。':panels.views.some(v=>v.name===newName.trim())?'该名称已使用，请换一个名称。':'';
+  if(error){$('#layoutCopyError').textContent=error;$('#layoutCopyName').focus();return}
+ }
+ const updated=sanitizeView({...p.view,name:copy?newName:p.view.name,items:p.items,compact:p.compact});
+ const index=copy?panels.views.length:panels.active;
+ panels.views[index]=updated;inlineLayout=null;
+ if(copy)selectLayout(index,'已另存为「'+updated.name+'」');
+ else{render();if(persistPanels())toast('已保存「'+updated.name+'」')}
+ $('.layoutBar')?.scrollIntoView({block:'nearest'})
+}
+document.addEventListener('click',e=>{
+ const b=e.target.closest('button[data-layout]');if(!b||b.disabled)return;
+ const op=b.dataset.layout,key=b.closest('[data-widget]')?.dataset.widget,p=inlineLayout;
+ if(op==='start'){
+  const view=panelPref();inlineLayout={view,items:dup(view.items),compact:view.compact,steps:[]};
+  layoutRepaint('','add');return
+ }
+ if(!p||p.view!==panelPref())return;
+ switch(op){
+  case 'cancel':inlineLayout=null;layoutRepaint('','start');$('.layoutBar')?.scrollIntoView({block:'nearest'});break;
+  case 'save':layoutCommit();break;
+  case 'undo':{const last=p.steps.pop();if(last){Object.assign(p,last);layoutRepaint('','undo')}break}
+  case 'copy':
+   if(panels.views.length>=24){toast('最多可保存 24 套面板。');return}
+   modal('另存为新面板',`<div class="layoutCopy"><label for="layoutCopyName">面板名称</label><input class="field" maxlength="20" id="layoutCopyName" value="${esc(uniqueName(p.view.name.slice(0,16)+' 副本'))}"><small id="layoutCopyError" aria-live="polite"></small><div class="row"><button type="button" class="btn plain" data-do="close">取消</button><button type="button" class="btn primary" data-layout="confirm">创建面板</button></div></div>`);
+   $('#layoutCopyName').select();break;
+  case 'confirm':layoutCommit($('#layoutCopyName').value);break;
+  case 'prev':case 'next':case 'remove':layoutChange(key,op);break
+ }
+});
+document.addEventListener('change',e=>{
+ if(!inlineLayout)return;
+ const el=e.target,op=el.dataset.layout;
+ if(op==='add')layoutChange(el.value,'add');
+ if(op==='width'||op==='height')layoutChange(el.closest('[data-widget]').dataset.widget,op,el.value);
+ if(op==='tight')layoutApply(inlineLayout.items,el.checked,'','tight')
+});
+document.addEventListener('keydown',e=>{
+ if(!inlineLayout||page!==0)return;
+ if(e.target.id==='layoutCopyName'&&e.key==='Enter'&&!e.isComposing){e.preventDefault();layoutCommit(e.target.value);return}
+ if(e.key==='Escape'&&layoutDrag){e.preventDefault();layoutStop(false);return}
+ const control=e.target.dataset.layout;
+ if(!['grip','resize'].includes(control)||!['ArrowLeft','ArrowUp','ArrowRight','ArrowDown'].includes(e.key))return;
+ const key=e.target.closest('[data-widget]').dataset.widget;
+ const earlier=['ArrowLeft','ArrowUp'].includes(e.key);e.preventDefault();
+ if(control==='grip')layoutChange(key,earlier?'prev':'next',null,'grip');
+ else{
+  const w=inlineLayout.items.find(o=>o.key===key).w;
+  layoutChange(key,'width',layoutWidths[layoutWidths.indexOf(w)+(earlier?-1:1)],'resize')
+ }
+});
+
+// Pointer capture supports mouse, stylus and touch without disabling page scroll outside a handle.
+function layoutDropZone(){
+ const d=layoutDrag;
+ if(!d||d.mode!=='grip')return;
+ const el=document.elementFromPoint(d.x,d.y)?.closest('.layoutEditing [data-widget]');
+ const next=el===d.tile?null:el;
+ if(d.target!==next){
+  d.target?.classList.remove('layoutTarget');d.target=next;
+  d.target?.classList.add('layoutTarget')
+ }
+}
+function layoutEdge(){
+ const d=layoutDrag;if(!d||d.mode!=='grip')return;
+ const offset=($('.layoutTools')?.offsetHeight||0)+58;
+ const dy=d.y<offset?-Math.min(24,Math.ceil((offset-d.y)/3)):d.y>window.innerHeight-58?Math.min(24,Math.ceil((d.y-window.innerHeight+58)/3)):0;
+ if(dy){window.scrollBy(0,dy);layoutDropZone()}
+ d.frame=requestAnimationFrame(layoutEdge)
+}
+function layoutStop(commit){
+ const d=layoutDrag;if(!d)return;
+ layoutDrag=null;
+ if(d.frame)cancelAnimationFrame(d.frame);
+ d.tile.classList.remove('layoutMoving');d.target?.classList.remove('layoutTarget');
+ if(d.handle.hasPointerCapture(d.id))d.handle.releasePointerCapture(d.id);
+ const valid=commit&&d.tile.isConnected&&page===0&&d.draft===inlineLayout;
+ if(d.mode==='resize'){
+  d.tile.setAttribute('style',d.oldStyle);d.tile.querySelector('[data-layout="width"]').value=d.w;
+  if(valid&&d.size!==d.w)layoutChange(d.key,'width',d.size,'resize');
+  else if(d.tile.isConnected){plot();mountCompare();fitValues()}
+ }else if(valid&&d.target)layoutChange(d.key,'drop',d.target.dataset.widget,'grip')
+}
+document.addEventListener('pointerdown',e=>{
+ if(!inlineLayout||page!==0||layoutDrag||e.button!==0||!e.isPrimary)return;
+ const handle=e.target.closest('[data-layout="grip"],[data-layout="resize"]');if(!handle)return;
+ const tile=handle.closest('[data-widget]'),key=tile.dataset.widget;
+ const w=inlineLayout.items.find(o=>o.key===key).w;
+ e.preventDefault();handle.focus({preventScroll:true});handle.setPointerCapture(e.pointerId);
+ layoutDrag={id:e.pointerId,key,tile,handle,w,size:w,draft:inlineLayout,mode:handle.dataset.layout,oldStyle:tile.getAttribute('style'),x0:e.clientX,x:e.clientX,y:e.clientY,unit:(tile.parentElement.clientWidth+(parseFloat(getComputedStyle(tile.parentElement).columnGap)||0))/6};
+ tile.classList.add('layoutMoving')
+});
+document.addEventListener('pointermove',e=>{
+ const d=layoutDrag;if(!d||d.id!==e.pointerId)return;
+ if(!d.tile.isConnected){layoutStop(false);return}
+ d.x=e.clientX;d.y=e.clientY;
+ if(d.mode==='grip'){
+  layoutDropZone();if(!d.frame)d.frame=requestAnimationFrame(layoutEdge)
+ }else{
+  const n=d.w+(d.x-d.x0)/d.unit;
+  const w=layoutWidths.reduce((best,v)=>Math.abs(v-n)<Math.abs(best-n)?v:best,d.w);
+  if(d.size!==w){
+   d.size=w;d.tile.style.setProperty('--span',w);d.tile.querySelector('[data-layout="width"]').value=w
+  }
+ }
+});
+for(const type of ['pointerup','pointercancel','lostpointercapture'])document.addEventListener(type,e=>{
+ if(layoutDrag?.id===e.pointerId)layoutStop(type==='pointerup')
+});
+window.addEventListener('blur',()=>layoutStop(false));
 
 function uniqueName(value,except=-1,views=panels.views){
  const original=(value||'我的面板').trim().slice(0,20)||'我的面板';let name=original,i=2;
@@ -747,7 +961,8 @@ function previewCell(k){
   trend:'<path d="M0 26 13 20 27 23 45 12 59 14 76 5 84 8 100 1V32H0Z" fill="currentColor" opacity=".11"/><path d="M0 26 13 20 27 23 45 12 59 14 76 5 84 8 100 1" fill="none" stroke="currentColor" stroke-width="2"/>',
   compare:'<path d="M0 30 24 18 45 23 57 11 73 15 100 3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M0 23 23 26 45 11 62 18 81 8 100 11" fill="none" stroke="#43b79e" stroke-width="2"/>'
  };
- const drawing=types[k]?`<svg viewBox="0 0 100 32" preserveAspectRatio="none">${types[k]}</svg>`:k==='calendar'?'<span class="calThumb">'+'<i></i>'.repeat(21)+'</span>':k==='shares'?'<span class="ringThumb"></span>':`<span class="linesThumb ${k}">${[94,76,58].map(w=>`<i style="width:${w}%"></i>`).join('')}</span>`;
+ if(k==='diverge')types[k]=types.compare;
+ const drawing=types[k]?`<svg viewBox="0 0 100 32" preserveAspectRatio="none">${types[k]}</svg>`:k==='calendar'||k==='heat'?'<span class="calThumb">'+'<i></i>'.repeat(21)+'</span>':k==='shares'?'<span class="ringThumb"></span>':`<span class="linesThumb ${k}">${[94,76,58].map(w=>`<i style="width:${w}%"></i>`).join('')}</span>`;
  return `<span class="tileName">${ico('drag',14)}${t}</span>${drawing}`
 }
 function moveControls(items,index,name,group){
@@ -1540,7 +1755,12 @@ function renderToolbar(){
  }
 }
 function viewMount(){
- renderToolbar();if(page===4){labOutput=null;duoMount();return}
+ renderToolbar();
+ if(page===5){
+  const b=$('#actions [data-do="share"]');b.title='复制资金分析链接';b.setAttribute('aria-label',b.title);b.innerHTML=ico('copy',17)+'<span class="desk">分享</span>';
+  labOutput=null;return
+ }
+ if(page===4){labOutput=null;duoMount();return}
  if(page===3){labReport();return}
  labOutput=null;
 }
@@ -2006,12 +2226,12 @@ function duoRead(h=new URLSearchParams()){
  const to=valid(h.get('to'))?h.get('to'):valid(current.date)?current.date:current.date&&current.date<first?first:end;
  const preset=duoPresets.find(([id])=>h.get('span')===id)?.[0]||'30';
  const custom=valid(h.get('from'))&&h.get('from')<=to&&!h.has('span');
- duo={scope,from:custom?h.get('from'):duoStart(preset,to,first),to,preset:custom?'':preset,metric:h.get('metric')==='day'?'day':'range',
+ duo={scope,valuation:flowModes.find(x=>x[0]===h.get('value'))?.[0]||'added',from:custom?h.get('from'):duoStart(preset,to,first),to,preset:custom?'':preset,metric:h.get('metric')==='day'?'day':'range',
   group:Object.hasOwn(duoGroups,h.get('group'))?h.get('group'):'all',index:0,ascending:false}
 }
 function duoParams(){
  const c=duo,h=new URLSearchParams({page:4,scope:c.scope,from:c.from,to:c.to,metric:c.metric});
- if(c.preset)h.set('span',c.preset);
+ if(c.preset)h.set('span',c.preset);if(c.valuation&&c.valuation!=='added')h.set('value',c.valuation);
  if(c.group!=='all')h.set('group',c.group);
  return h
 }
@@ -2111,14 +2331,14 @@ function duoTable(){
  const c=duo,items=duoFiltered(),n=items.length,limit=15,total=Math.max(1,Math.ceil(n/limit));
  c.index=Math.min(total-1,Math.max(0,c.index));
  const sel=opt('duo-filter',[['all','全部方向'],...Object.entries(duoGroups).filter(([k])=>duoData.counts[k]||c.group===k)],c.group,'筛选增减持方向');
- const item=r=>`<tr><td>${duoControl('day',r.date,r.date,false,'duoDateLink',`aria-label="查看 ${r.date} 对比"`)}</td>${duoAssets.map(k=>`<td>${duoAmount(r[k].h)}</td><td>${duoAmount(r[k].d,'flow')}${usdValue(r[k].d,k)}</td><td>${duoAmount(r[k].rate,'pct')}</td>`).join('')}<td>${duoGroups[r.group]}</td></tr>`;
+ const item=r=>`<tr><td>${duoControl('day',r.date,r.date,false,'duoDateLink',`aria-label="查看 ${r.date} 对比"`)}</td>${duoAssets.map(k=>`<td>${duoAmount(r[k].h)}</td><td>${duoAmount(r[k].d,'flow')}${usdValue(r[k].d,k)}</td><td>${flowColored(dayDollars(r[k].d,priceAt(k,r.date)))}</td><td>${duoAmount(r[k].rate,'pct')}</td>`).join('')}<td>${duoGroups[r.group]}</td></tr>`;
  const prev=duoControl('step','-1',ico('left',16),false,'square','aria-label="对比上一页"'+(!c.index?' disabled':''));
  const next=duoControl('step','1',ico('right',16),false,'square','aria-label="对比下一页"'+(c.index===total-1?' disabled':''));
  return `<div class="duoCap duoTableHead"><div class="row"><h2>逐日明细</h2><span>${digits(n)} 天</span></div><div class="row">${sel}</div></div>
  <div class="scroller duoScroll" tabindex="0" role="region" aria-label="每日 BTC 和 ETH 持仓对比"><table>
- <thead><tr><th aria-sort="${c.ascending?'ascending':'descending'}">${duoControl('sort','','纽约日期'+ico(c.ascending?'up':'down',14))}</th>${duoAssets.map(a=>`<th>${a} 持仓</th><th>${a} 净变化</th><th>变化率</th>`).join('')}<th>方向</th></tr></thead>
- <tbody>${items.slice(c.index*limit,c.index*limit+limit).map(item).join('')||'<tr><td colspan="8">没有符合这一方向的记录，请更换筛选条件。</td></tr>'}</tbody></table></div>
- <div class="duoPager"><span>持仓及变化单位为各币种的枚数</span><div class="row">${prev}${digits(c.index+1)} / ${digits(total)}${next}</div></div>`
+ <thead><tr><th aria-sort="${c.ascending?'ascending':'descending'}">${duoControl('sort','','纽约日期'+ico(c.ascending?'up':'down',14))}</th>${duoAssets.map(a=>`<th>${a} 持仓</th><th>${a} 净变化</th><th>当日估值 (USD)</th><th>变化率</th>`).join('')}<th>方向</th></tr></thead>
+ <tbody>${items.slice(c.index*limit,c.index*limit+limit).map(item).join('')||'<tr><td colspan="10">没有符合这一方向的记录，请更换筛选条件。</td></tr>'}</tbody></table></div>
+ <div class="duoPager"><span>数量以枚计，小字按最新报价折算。当日估值按当日价格计算。</span><div class="row">${prev}${digits(c.index+1)} / ${digits(total)}${next}</div></div>`
 }
 function duoPage(){
  if(!duo)duoRead();
@@ -2127,10 +2347,10 @@ function duoPage(){
  const info=`${quoteStrip()}<div class="duoInfo"><span>${duoDescription()}</span><div class="row">${opt('duo-dp',[[2,'2 位小数'],[4,'4 位小数'],[6,'6 位小数']],panelPref().dp,'持仓及净变化精度')}${duoControl('about','','统计口径'+ico('info',15))}</div></div>`;
  if(!duoData.rows.length)return `<div class="duo">${duoControls()}${info}<div class="panel duoEmpty"><h2>所选区间没有共同持仓记录</h2><p>请扩大日期范围，或选择其他机构。</p>${duoControl('span','all','查看全部日期',false,'btn')}</div></div>`;
  const note=duoHint();
- return `<div class="duo">${duoControls()}${info}${note?`<p class="duoNote">${note}</p>`:''}${duoSummary()}${duoFigures()}<section class="panel duoTable" id="duoTable">${duoTable()}</section></div>`
+ return `<div class="duo">${duoControls()}${info}${note?`<p class="duoNote">${note}</p>`:''}${duoSummary()}${flowPairCard()}${duoFigures()}<section class="panel duoTable" id="duoTable">${duoTable()}</section></div>`
 }
 function duoAbout(){
- modal('BTC 与 ETH 对比口径',`<div class="copy duoCopy"><h3>${duoScopes[duo.scope][0]}</h3><p>${duoDescription()} 美国基金及机构按已披露的产品明细加总，原表汇总沿用各表合计。持仓和变化量的单位为枚。区间估值按期末持仓减基准持仓，再乘以该币最新可用报价。</p>${marketExplanation()}
+ modal('BTC 与 ETH 对比口径',`<div class="copy duoCopy"><h3>${duoScopes[duo.scope][0]}</h3><p>${duoDescription()} 美国基金及机构按已披露的产品明细加总，原表汇总沿用各表合计。持仓和变化量的单位为枚。区间估值按期末持仓减基准持仓，再乘以该币最新可用报价。</p>${flowMethod()}${marketExplanation()}
  <h3>共同日期与基准</h3><p>按纽约日期配对。快捷区间按自然日计算，包含结束日。仅保留双方均有持仓的日期，不填补缺失。无日期记录排除，同日多列取原表最后一列。2025-04-02 的 BTC 取 ACL 列。</p>
  <p>区间持仓变化为期末持仓减去区间开始前最后一个共同记录日的持仓。若没有更早的共同记录，则以区间第一条持仓为基准。区间变化率为该差值除以基准持仓，基准为零时留空。</p>
  <h3>每日净变化与方向</h3><p>每日净变化取表中披露值，与相邻持仓差可能有出入。每日净变化率为当日净变化除以该币种前一个记录日的持仓。未披露显示为「—」。</p>
@@ -2140,7 +2360,7 @@ function duoDay(date){
  const point=duoData.rows.find(r=>r.date===date);if(!point)return;
  const ix=duoData.rows.indexOf(point);
  modal(date+' · 逐日对比',`<div class="duoCopy"><p>${duoScopes[duo.scope][0]}　·　${duoGroups[point.group]}</p>
- <div class="duoBreak">${duoAssets.map((a,i)=>`<div><h3>${coin(a)} ${a}</h3>${[['持仓',point[a].h,'hold'],['当日净变化',point[a].d,'flow'],['当日变化率',point[a].rate,'pct'],['区间至当日',duoData.trend[ix][a.toLowerCase()],'pct']].map(([t,v,k])=>`<div class="between"><small>${t}</small><b>${duoAmount(v,k)}${k==='flow'?usdValue(v,a):''}</b></div>`).join('')}${duoControl('original',a+'_'+date,'查看 '+a+' 原表汇总 '+ico('right',15))}</div>`).join('')}</div>
+ <div class="duoBreak">${duoAssets.map((a,i)=>`<div><h3>${coin(a)} ${a}</h3>${[['持仓',point[a].h,'hold'],['当日净变化',point[a].d,'flow'],['当日变化率',point[a].rate,'pct'],['区间至当日',duoData.trend[ix][a.toLowerCase()],'pct']].map(([t,v,k])=>`<div class="between"><small>${t}</small><b>${duoAmount(v,k)}${k==='flow'?usdValue(v,a):''}</b></div>`).join('')}${cashOnDate(point[a].d,a,date)}${duoControl('original',a+'_'+date,'查看 '+a+' 原表汇总 '+ico('right',15))}</div>`).join('')}</div>
  <div class="between">${duoControl('day',duoData.rows[ix-1]?.date||'',ico('left',16)+'上一日',false,'btn micro',ix?'':'disabled')}${duoControl('day',duoData.rows[ix+1]?.date||'','下一日'+ico('right',16),false,'btn micro',ix===duoData.rows.length-1?'disabled':'')}</div></div>`)
 }
 function duoMount(){
@@ -2210,8 +2430,8 @@ document.addEventListener('change',event=>{
 // A shared comparison link can also be opened in an already running tab.
 window.addEventListener('hashchange',()=>{
  const h=new URLSearchParams(location.hash.slice(1));
- if(h.get('page')!=='4'&&page!==4)return;
- if(!['0','1','2','3','4'].includes(h.get('page')))return;
+ if(!['4','5'].includes(h.get('page'))&&![4,5].includes(page))return;
+ if(!['0','1','2','3','4','5'].includes(h.get('page')))return;
  close();clearFilters();
  asset=h.get('asset')==='ETH'?'ETH':'BTC';current=latest();fundId=2;
  initState(); render();window.scrollTo(0,0)
@@ -2223,7 +2443,7 @@ window.addEventListener('hashchange',()=>{
 const marketHistory={"BTC":{"2024-01-10":46127,"2024-01-11":46241.92,"2024-01-12":43653.38,"2024-01-16":43200.01,"2024-01-17":42722.9,"2024-01-18":40835.6,"2024-01-19":41620,"2024-01-22":40181.2,"2024-01-23":39175.06,"2024-01-24":39544.4,"2024-01-25":39838.31,"2024-01-26":41977.18,"2024-01-29":43147.6,"2024-01-30":43561.1,"2024-01-31":42541.18,"2024-02-01":43011.83,"2024-02-02":42952.65,"2024-02-05":42426.01,"2024-02-06":43095.67,"2024-02-07":44131.37,"2024-02-08":45496.21,"2024-02-09":47511.29,"2024-02-12":50162.96,"2024-02-13":49399.41,"2024-02-14":51686.14,"2024-02-15":51686,"2024-02-16":51838,"2024-02-20":51990.63,"2024-02-21":50957.94,"2024-02-22":51995.58,"2024-02-23":51079.21,"2024-02-26":54448.09,"2024-02-27":56967.89,"2024-02-28":60403.21,"2024-02-29":61934.73,"2024-03-01":62861.11,"2024-03-04":67427.16,"2024-03-05":61886.32,"2024-03-06":66888.24,"2024-03-07":67537.67,"2024-03-08":69071.99,"2024-03-11":71970,"2024-03-12":71349.99,"2024-03-13":73349.24,"2024-03-14":69415.09,"2024-03-15":68964,"2024-03-18":66936,"2024-03-19":64391.99,"2024-03-20":65784.46,"2024-03-21":65223.74,"2024-03-22":63866.93,"2024-03-25":70960.89,"2024-03-26":69477.67,"2024-03-27":68652,"2024-03-28":70798.26,"2024-04-01":69648.01,"2024-04-02":65914.9,"2024-04-03":65784,"2024-04-04":68500,"2024-04-05":67412.4,"2024-04-08":71766,"2024-04-09":69000.77,"2024-04-10":70083.99,"2024-04-11":70459.67,"2024-04-12":66843.98,"2024-04-15":63301.11,"2024-04-16":62721.43,"2024-04-17":61022.35,"2024-04-18":63477.04,"2024-04-19":64325.25,"2024-04-22":66524.77,"2024-04-23":66484.43,"2024-04-24":63976.06,"2024-04-25":64747.11,"2024-04-26":63742.05,"2024-04-29":62987.37,"2024-04-30":59292.95,"2024-05-01":56954.47,"2024-05-02":59351.11,"2024-05-03":62067.32,"2024-05-06":63220,"2024-05-07":63060.01,"2024-05-08":62179.45,"2024-05-09":62454.92,"2024-05-10":60716.97,"2024-05-13":63172.69,"2024-05-14":61596.52,"2024-05-15":66006.23,"2024-05-16":65186.85,"2024-05-17":67047.99,"2024-05-20":69999.99,"2024-05-21":69285.99,"2024-05-22":69637.47,"2024-05-23":67199.98,"2024-05-24":69115.98,"2024-05-27":69260.01,"2024-05-28":68424.29,"2024-05-29":67266.78,"2024-05-30":68653.02,"2024-05-31":67681,"2024-06-03":69204,"2024-06-04":70423.6,"2024-06-05":71279.95,"2024-06-06":70479.49,"2024-06-07":69255,"2024-06-10":69490.8,"2024-06-11":67407.01,"2024-06-12":67532.92,"2024-06-13":66604.01,"2024-06-14":65520.02,"2024-06-17":66691.99,"2024-06-18":64412.19,"2024-06-19":64882.01,"2024-06-20":65050,"2024-06-21":64232.01,"2024-06-24":59306.72,"2024-06-25":61975.46,"2024-06-26":61000.01,"2024-06-27":61450,"2024-06-28":60123.73,"2024-07-01":63226.78,"2024-07-02":61939.1,"2024-07-03":59671.1,"2024-07-04":58283.62,"2024-07-05":56465.42,"2024-07-08":56477.31,"2024-07-09":57862.01,"2024-07-10":57392.03,"2024-07-11":57378.01,"2024-07-12":57576.01,"2024-07-15":63342,"2024-07-16":65165.43,"2024-07-17":64585.78,"2024-07-18":63555,"2024-07-19":67157.26,"2024-07-22":68232.07,"2024-07-23":65536.01,"2024-07-24":65652,"2024-07-25":64692.01,"2024-07-26":67990,"2024-07-29":67303.05,"2024-07-30":65931.02,"2024-07-31":65256.83,"2024-08-01":63422.01,"2024-08-02":62633.57,"2024-08-05":53470.09,"2024-08-06":56765.48,"2024-08-07":54759.22,"2024-08-08":59414.51,"2024-08-09":60681.42,"2024-08-12":59043.98,"2024-08-13":60820.15,"2024-08-14":58891.13,"2024-08-15":57047.46,"2024-08-16":59683.39,"2024-08-19":58967.53,"2024-08-20":59511.99,"2024-08-21":61570,"2024-08-22":60308,"2024-08-23":63628.84,"2024-08-26":63342.99,"2024-08-27":62102.01,"2024-08-28":58898.85,"2024-08-29":59258,"2024-08-30":58700.02,"2024-09-03":58046,"2024-09-04":58058.01,"2024-09-05":56060.01,"2024-09-06":53534.28,"2024-09-09":57089.54,"2024-09-10":57952.01,"2024-09-11":57585.5,"2024-09-12":58388,"2024-09-13":59743.99,"2024-09-16":57943.99,"2024-09-17":59967.99,"2024-09-18":60057.99,"2024-09-19":63251.99,"2024-09-20":62809.13,"2024-09-23":63298.56,"2024-09-24":64292.34,"2024-09-25":63181.5,"2024-09-26":64711.06,"2024-09-27":65657.99,"2024-09-30":63488,"2024-10-01":61755.99,"2024-10-02":60190.01,"2024-10-03":61036,"2024-10-04":62368,"2024-10-07":63382,"2024-10-08":62245.53,"2024-10-09":61031.98,"2024-10-10":59727.28,"2024-10-11":63086.01,"2024-10-14":65939.4,"2024-10-15":66970.18,"2024-10-16":67728,"2024-10-17":66840,"2024-10-18":68608.01,"2024-10-21":67763,"2024-10-22":67482.98,"2024-10-23":66472,"2024-10-24":68309.79,"2024-10-25":66850,"2024-10-28":69629.98,"2024-10-29":72536.16,"2024-10-30":71822.01,"2024-10-31":70092.07,"2024-11-01":69268,"2024-11-04":67348,"2024-11-05":69445.99,"2024-11-06":76101.99,"2024-11-07":76431.48,"2024-11-08":76591.33,"2024-11-11":86922.65,"2024-11-12":89473.1,"2024-11-13":89691.99,"2024-11-14":87612.66,"2024-11-15":91447.98,"2024-11-18":91473.42,"2024-11-19":92458,"2024-11-20":94271.99,"2024-11-21":98118.16,"2024-11-22":99163.99,"2024-11-25":94955.89,"2024-11-26":91036.01,"2024-11-27":96482.75,"2024-11-29":97307.98,"2024-12-02":95666.66,"2024-12-03":95615.06,"2024-12-04":98747.97,"2024-12-05":99072.84,"2024-12-06":101360,"2024-12-09":96252.01,"2024-12-10":96434.76,"2024-12-11":101271.56,"2024-12-12":100028.01,"2024-12-13":101680,"2024-12-16":105808.36,"2024-12-17":106732.98,"2024-12-18":100846.67,"2024-12-19":96409.54,"2024-12-20":96451.88,"2024-12-23":93186.34,"2024-12-24":97298.01,"2024-12-26":95589.6,"2024-12-27":94588.12,"2024-12-30":94338.8,"2024-12-31":93564.04,"2025-01-02":97306.46,"2025-01-03":98311.52,"2025-01-06":102127.38,"2025-01-07":96533.35,"2025-01-08":93980,"2025-01-10":94672.05,"2025-01-13":93575.53,"2025-01-14":96505.04,"2025-01-15":99566.4,"2025-01-16":100343.99,"2025-01-17":104692.7,"2025-01-21":106137.51,"2025-01-22":104321.1,"2025-01-23":103284.48,"2025-01-24":104859.11,"2025-01-27":101386.5,"2025-01-28":101264.48,"2025-01-29":104193.93,"2025-01-30":104907.15,"2025-01-31":101680.02,"2025-02-03":101083,"2025-02-04":98652.18,"2025-02-05":97323.39,"2025-02-06":96926.63,"2025-02-07":95764.31,"2025-02-10":97331.95,"2025-02-11":95305,"2025-02-12":97025.24,"2025-02-13":96264.52,"2025-02-14":97196.09,"2025-02-18":94196.02,"2025-02-19":96180.72,"2025-02-20":98453.61,"2025-02-21":95066.25,"2025-02-24":94020,"2025-02-25":88161.03,"2025-02-26":84385.89,"2025-02-27":83524.98,"2025-02-28":84191.27,"2025-03-03":86074,"2025-03-04":86825.27,"2025-03-05":90499.64,"2025-03-06":89045.44,"2025-03-07":86987.72,"2025-03-10":79060.84,"2025-03-11":83104.01,"2025-03-12":82915.93,"2025-03-13":80211.4,"2025-03-14":84554,"2025-03-17":84482.55,"2025-03-18":82317.21,"2025-03-19":85433.38,"2025-03-20":84174.79,"2025-03-21":83956.36,"2025-03-24":88222,"2025-03-25":88116.23,"2025-03-26":86567.19,"2025-03-27":87060.41,"2025-03-28":83790.73,"2025-03-31":82462.27,"2025-04-02":86900.02,"2025-04-03":82008.7,"2025-04-04":84009.99,"2025-04-07":78130.44,"2025-04-08":76854.05,"2025-04-09":82332.08,"2025-04-10":79649.34,"2025-04-11":83858.28,"2025-04-14":84923.07,"2025-04-15":83998.52,"2025-04-16":84334.01,"2025-04-17":84849.06,"2025-04-21":87415.1,"2025-04-22":91414.79,"2025-04-23":93497.88,"2025-04-24":93556.12,"2025-04-25":95291,"2025-04-28":94787.2,"2025-04-29":95300.79,"2025-04-30":94152.01,"2025-05-01":96523.26,"2025-05-02":96924.23,"2025-05-05":94347.17,"2025-05-06":94963.5,"2025-05-07":96180.01,"2025-05-08":101299.99,"2025-05-09":103189.17,"2025-05-12":101860,"2025-05-13":104792.22,"2025-05-14":103321.72,"2025-05-15":103157.26,"2025-05-16":104032.6,"2025-05-19":105517.7,"2025-05-20":107026.47,"2025-05-21":108603.79,"2025-05-22":111188,"2025-05-23":108716.07,"2025-05-27":109877.87,"2025-05-28":106946.01,"2025-05-29":105731.74,"2025-05-30":104640.5,"2025-06-02":104425.63,"2025-06-03":106238.81,"2025-06-04":104913.52,"2025-06-05":101914.77,"2025-06-06":104219.8,"2025-06-09":108564.72,"2025-06-10":109526.3,"2025-06-11":108742.37,"2025-06-12":106788.8,"2025-06-13":105110,"2025-06-16":108652,"2025-06-17":104686.12,"2025-06-18":103808.41,"2025-06-23":103161.29,"2025-06-24":105643.19,"2025-06-25":107761.68,"2025-06-26":107532.98,"2025-06-27":106801.02,"2025-06-30":107745.97,"2025-07-01":105398.53,"2025-07-02":109676.14,"2025-07-03":109803.41,"2025-07-07":108056.68,"2025-07-08":108771.88,"2025-07-09":111750,"2025-07-10":113301.81,"2025-07-11":118108.81,"2025-07-14":119939.41,"2025-07-15":116416.07,"2025-07-16":119230.16,"2025-07-17":118959.66,"2025-07-18":117374.76,"2025-07-21":116767.67,"2025-07-22":119282.1,"2025-07-23":118393.64,"2025-07-24":118943.42,"2025-07-25":116688.6,"2025-07-28":118068.73,"2025-07-29":117525.29,"2025-07-30":116916.73,"2025-07-31":116785.79,"2025-08-01":113328.68,"2025-08-04":114777.62,"2025-08-05":113616.52,"2025-08-06":115259.99,"2025-08-07":117461.98,"2025-08-08":116453.41,"2025-08-11":119089.3,"2025-08-12":119665.27,"2025-08-13":122744.21,"2025-08-14":117945.92,"2025-08-15":116936.27,"2025-08-18":116313.99,"2025-08-19":113132.48,"2025-08-20":114276.66,"2025-08-21":112193.71,"2025-08-22":116655.79,"2025-08-25":110716.13,"2025-08-26":111116.03,"2025-08-27":112080.69,"2025-08-28":111901.36,"2025-08-29":108212.01,"2025-09-02":110806,"2025-09-03":112193.74,"2025-09-04":109799.99,"2025-09-05":111614.54,"2025-09-08":112097.31,"2025-09-09":111301.53,"2025-09-10":113574.52,"2025-09-11":114419.99,"2025-09-12":116632.51,"2025-09-15":115307.78,"2025-09-16":116800.12,"2025-09-17":115652.02,"2025-09-18":117450.21,"2025-09-19":115125.12,"2025-09-22":112122.9,"2025-09-23":111655.29,"2025-09-24":113420.01,"2025-09-25":109360,"2025-09-26":109172.2,"2025-09-29":114265.55,"2025-09-30":114359.99,"2025-10-01":117439.53,"2025-10-02":120836.49,"2025-10-03":122660.99,"2025-10-06":125410.81,"2025-10-07":121637.17,"2025-10-08":123450,"2025-10-09":120951.72,"2025-10-10":116661.5,"2025-10-13":115792.84,"2025-10-14":112613.7,"2025-10-15":111271.73,"2025-10-16":108197.66,"2025-10-17":106454.72,"2025-10-20":110803.22,"2025-10-21":111780.39,"2025-10-22":107870.35,"2025-10-23":110200,"2025-10-24":110615.07,"2025-10-27":114942.64,"2025-10-28":113689.99,"2025-10-29":110640,"2025-10-30":106536.39,"2025-10-31":109828.78,"2025-11-03":106657.55,"2025-11-04":100755.43,"2025-11-05":103831.22,"2025-11-06":100914.11,"2025-11-07":103783.09,"2025-11-10":106010.73,"2025-11-11":102809.27,"2025-11-12":101539.01,"2025-11-13":98162.11,"2025-11-14":94377.47,"2025-11-17":91920.59,"2025-11-18":92783.36,"2025-11-19":89516.91,"2025-11-20":86462.97,"2025-11-21":84571.2,"2025-11-24":89089.06,"2025-11-25":87382.7,"2025-11-26":89866.82,"2025-11-28":91201.1,"2025-12-01":85518,"2025-12-02":91026.67,"2025-12-03":92980.43,"2025-12-04":92476.25,"2025-12-05":89301.75,"2025-12-08":90799.92,"2025-12-09":93116.76,"2025-12-10":92453.89,"2025-12-11":91792.99,"2025-12-12":90214.08,"2025-12-15":85787.04,"2025-12-16":87573.23,"2025-12-17":85891.18,"2025-12-18":84582.65,"2025-12-19":88099.6,"2025-12-22":88351.03,"2025-12-23":87691.5,"2025-12-24":87556.2,"2025-12-26":87585.77,"2025-12-29":87212.01,"2025-12-30":87947.15,"2025-12-31":87662.01,"2026-01-02":89740,"2026-01-05":94177.99,"2026-01-06":92505.32,"2026-01-07":91047.49,"2026-01-08":90927.62,"2026-01-09":90303.36,"2026-01-12":91484.86,"2026-01-13":94408.7,"2026-01-14":97655.28,"2026-01-15":95260.67,"2026-01-16":95553.6,"2026-01-20":89733.99,"2026-01-21":90214.01,"2026-01-22":89409.72,"2026-01-23":89503.68,"2026-01-26":87629.22,"2026-01-27":89396.16,"2026-01-28":89130.63,"2026-01-29":84216.91,"2026-01-30":83906.34,"2026-02-02":78008.59,"2026-02-03":76475.52,"2026-02-04":73516.3,"2026-02-05":63775.67,"2026-02-06":70000.13,"2026-02-09":70738.71,"2026-02-10":68753.7,"2026-02-11":67555.98,"2026-02-12":65428.56,"2026-02-13":68777.12,"2026-02-17":67753.3,"2026-02-18":66268.39,"2026-02-19":67149.11,"2026-02-20":67750.4,"2026-02-23":64473.14,"2026-02-24":64472.9,"2026-02-25":69148.69,"2026-02-26":67414.07,"2026-02-27":65594.67,"2026-03-02":69106.58,"2026-03-03":68266,"2026-03-04":73019.68,"2026-03-05":71236.51,"2026-03-06":68111.03,"2026-03-09":68991.93,"2026-03-10":70043.63,"2026-03-11":70641.82,"2026-03-12":70432.32,"2026-03-13":71189.95,"2026-03-16":73963,"2026-03-17":74512.17,"2026-03-18":71072.38,"2026-03-19":70271.99,"2026-03-20":70177.86,"2026-03-23":70679.05,"2026-03-24":69377.33,"2026-03-25":70883.31,"2026-03-26":68534.36,"2026-03-27":66040.66,"2026-03-30":66550.05,"2026-03-31":67838.8,"2026-04-01":68176.84,"2026-04-02":66975.99,"2026-04-06":69739.53,"2026-04-07":69011.29,"2026-04-08":71318.48,"2026-04-09":72096.32,"2026-04-10":73236.11,"2026-04-13":73322.82,"2026-04-14":74223.18,"2026-04-15":75002.6,"2026-04-16":75342.99,"2026-04-17":77393.58,"2026-04-20":76296.96,"2026-04-21":75023.43,"2026-04-22":78846.62,"2026-04-23":77727.26,"2026-04-24":77628.85,"2026-04-27":76878.07,"2026-04-28":76330.97,"2026-04-29":75563.86,"2026-04-30":76412.8,"2026-05-01":78360,"2026-05-04":80053.31,"2026-05-05":81606.35,"2026-05-06":81464.87,"2026-05-07":80146.11,"2026-05-08":80179.94,"2026-05-11":81961.99,"2026-05-12":80834.64,"2026-05-13":79642.41,"2026-05-14":81419.74,"2026-05-15":79146.5,"2026-05-18":76928,"2026-05-19":76818.74,"2026-05-20":77667.49,"2026-05-21":77690.56,"2026-05-22":75860.44,"2026-05-26":76052,"2026-05-27":75066.08,"2026-05-28":73419.32,"2026-05-29":73520.28,"2026-06-01":71595.24,"2026-06-02":67315.14,"2026-06-03":65462,"2026-06-04":63629.38,"2026-06-05":60300.24,"2026-06-08":63372.01,"2026-06-09":62098.09,"2026-06-10":61942.44,"2026-06-11":63605.68,"2026-06-12":63589.27,"2026-06-15":66614.35,"2026-06-16":65675.88,"2026-06-17":64301.85,"2026-06-18":62950.79,"2026-06-22":64472,"2026-06-23":62388.49,"2026-06-24":59958.3,"2026-06-25":59320,"2026-06-26":59751.97,"2026-06-29":60433.49,"2026-06-30":58818.05,"2026-07-01":60028.67,"2026-07-02":61479.6,"2026-07-06":63738.52,"2026-07-07":63817.99,"2026-07-08":62277.98,"2026-07-09":63248.1,"2026-07-10":63917.88,"2026-07-13":62288.23,"2026-07-14":64569.59,"2026-07-15":64977.34,"2026-07-16":64271.84,"2026-07-17":64160.8,"2026-07-20":65142,"2026-07-21":66444.76,"2026-07-22":65923.19,"2026-07-23":64846.94,"2026-07-24":64225.32,"2026-07-27":64984,"2026-07-28":63904,"2026-07-29":63589.46,"2026-07-30":64800,"2026-07-31":62972,"2026-08-03":63869.38,"2026-08-04":64233.36,"2026-08-05":64840.28,"2026-08-06":64446,"2026-08-07":64960.47,"2026-08-10":64045.7,"2026-08-11":63536,"2026-08-12":63421.11,"2026-08-13":63407.99,"2026-08-14":62968.05,"2026-08-17":64309.96,"2026-08-18":64643.26,"2026-08-19":68429.44,"2026-08-20":72690.76,"2026-08-21":77028.94,"2026-08-24":78758,"2026-08-25":78925.95,"2026-08-26":78475.49,"2026-08-27":79910.19,"2026-08-28":77580.03,"2026-08-31":78898.06,"2026-09-01":77312,"2026-09-02":77341.47,"2026-09-03":81755.41,"2026-09-04":79793.34,"2026-09-08":78446,"2026-09-09":78234.94,"2026-09-10":77160.83,"2026-09-11":77286.01,"2026-09-14":78982,"2026-09-15":76186.48,"2026-09-16":76080,"2026-09-17":76594.01,"2026-09-18":81204.76,"2026-09-21":86490.11,"2026-09-22":86192.44,"2026-09-23":84518,"2026-09-24":84412.65,"2026-09-25":84020.01,"2026-09-28":83389.54,"2026-09-29":83594.01,"2026-09-30":83603.16,"2026-10-01":84675.36,"2026-10-02":84315.28,"2026-10-05":85724,"2026-10-06":85614,"2026-10-07":83434.68,"2026-10-08":81775.52,"2026-10-09":82337.03,"2026-10-12":82861.8,"2026-10-13":83299.45,"2026-10-14":81840.53,"2026-10-15":82384.73,"2026-10-16":81589.86,"2026-10-19":81880.82,"2026-10-20":82606.01,"2026-10-21":84489.59,"2026-10-22":81494.39,"2026-10-23":81282.33,"2026-10-26":80020.01,"2026-10-27":80817.76,"2026-10-28":81585.39,"2026-10-29":80848.64,"2026-10-30":76942.57,"2026-11-02":76779.73,"2026-11-03":77860.01,"2026-11-04":80138,"2026-11-05":76235.5,"2026-11-06":75882,"2026-11-09":74868.24,"2026-11-10":73780,"2026-11-11":74678.99,"2026-11-12":71442.02,"2026-11-13":68914.01,"2026-11-16":65068.57,"2026-11-17":63997.13,"2026-11-18":62628.01,"2026-11-19":62128.57,"2026-11-20":58467.51,"2026-11-23":61239,"2026-11-24":59781.39,"2026-11-25":60267.5,"2026-11-27":59799.09,"2026-11-30":58315.52,"2026-12-01":60490,"2026-12-02":59657.89,"2026-12-03":52554.01,"2026-12-04":48791.59,"2026-12-07":47672.08,"2026-12-08":47505.28,"2026-12-09":50153.78,"2026-12-10":47336.85,"2026-12-11":46523.07,"2026-12-14":46521.52,"2026-12-15":45430.55,"2026-12-16":43832.99},"ETH":{"2024-07-22":3498.14,"2024-07-23":3457.03,"2024-07-24":3363,"2024-07-25":3123.88,"2024-07-26":3274.19,"2024-07-29":3311.02,"2024-07-30":3272.79,"2024-07-31":3266.19,"2024-08-01":3131.64,"2024-08-02":3011.64,"2024-08-05":2404.9,"2024-08-06":2493.04,"2024-08-07":2350.45,"2024-08-08":2573.53,"2024-08-09":2590.8,"2024-08-12":2660.09,"2024-08-13":2711.46,"2024-08-14":2669.06,"2024-08-15":2549.59,"2024-08-16":2620.4,"2024-08-19":2606.63,"2024-08-20":2601.94,"2024-08-21":2646.43,"2024-08-22":2606.6,"2024-08-23":2746.54,"2024-08-26":2680.83,"2024-08-27":2584,"2024-08-28":2504.88,"2024-08-29":2528.54,"2024-08-30":2506.94,"2024-09-03":2447.6,"2024-09-04":2452.16,"2024-09-05":2363.97,"2024-09-06":2222.56,"2024-09-09":2350.57,"2024-09-10":2380.73,"2024-09-11":2340.6,"2024-09-12":2361.03,"2024-09-13":2421.07,"2024-09-16":2275.22,"2024-09-17":2353.09,"2024-09-18":2315.19,"2024-09-19":2460.93,"2024-09-20":2540.98,"2024-09-23":2672.97,"2024-09-24":2650.49,"2024-09-25":2570.69,"2024-09-26":2648.99,"2024-09-27":2701.37,"2024-09-30":2595.31,"2024-10-01":2488.71,"2024-10-02":2371.77,"2024-10-03":2353.51,"2024-10-04":2428.9,"2024-10-07":2445.62,"2024-10-08":2440.13,"2024-10-09":2418.3,"2024-10-10":2367.13,"2024-10-11":2459.6,"2024-10-14":2620.51,"2024-10-15":2592.11,"2024-10-16":2614.93,"2024-10-17":2595.59,"2024-10-18":2651.31,"2024-10-21":2680.1,"2024-10-22":2628.01,"2024-10-23":2512.51,"2024-10-24":2539.96,"2024-10-25":2476.1,"2024-10-28":2506.7,"2024-10-29":2624.74,"2024-10-30":2655,"2024-10-31":2514.33,"2024-11-01":2514.49,"2024-11-04":2422.7,"2024-11-05":2426.58,"2024-11-06":2689.6,"2024-11-07":2896.68,"2024-11-08":2935,"2024-11-11":3353.78,"2024-11-12":3286,"2024-11-13":3168.39,"2024-11-14":3099.16,"2024-11-15":3090.6,"2024-11-18":3155.21,"2024-11-19":3100.17,"2024-11-20":3072.32,"2024-11-21":3347.96,"2024-11-22":3291.31,"2024-11-25":3501.8,"2024-11-26":3324.19,"2024-11-27":3623.99,"2024-11-29":3592.86,"2024-12-02":3614.81,"2024-12-03":3606.94,"2024-12-04":3879.01,"2024-12-05":3826.2,"2024-12-06":4044.31,"2024-12-09":3743.79,"2024-12-10":3646.7,"2024-12-11":3832.36,"2024-12-12":3886.87,"2024-12-13":3917.49,"2024-12-16":4043.39,"2024-12-17":3936.5,"2024-12-18":3695,"2024-12-19":3381.47,"2024-12-20":3440.75,"2024-12-23":3403.59,"2024-12-24":3450.21,"2024-12-26":3329.81,"2024-12-27":3339.84,"2024-12-30":3399.43,"2024-12-31":3346.2,"2025-01-02":3453,"2025-01-03":3600.57,"2025-01-06":3683.49,"2025-01-07":3396.62,"2025-01-08":3285.68,"2025-01-10":3259.59,"2025-01-13":3091.36,"2025-01-14":3222.44,"2025-01-15":3434.01,"2025-01-16":3337.33,"2025-01-17":3514.81,"2025-01-21":3314.39,"2025-01-22":3256.61,"2025-01-23":3247.18,"2025-01-24":3329.28,"2025-01-27":3145.38,"2025-01-28":3095.42,"2025-01-29":3136.56,"2025-01-30":3231.6,"2025-01-31":3315.99,"2025-02-03":2704.12,"2025-02-04":2733,"2025-02-05":2763.01,"2025-02-06":2722.96,"2025-02-07":2587.65,"2025-02-10":2684.28,"2025-02-11":2598.44,"2025-02-12":2677.8,"2025-02-13":2653.61,"2025-02-14":2728.2,"2025-02-18":2630.9,"2025-02-19":2721.04,"2025-02-20":2749.69,"2025-02-21":2633.6,"2025-02-24":2643,"2025-02-25":2493.37,"2025-02-26":2339.77,"2025-02-27":2256.45,"2025-02-28":2216.13,"2025-03-03":2129.16,"2025-03-04":2139.05,"2025-03-05":2231.39,"2025-03-06":2200.38,"2025-03-07":2157.51,"2025-03-10":1869.3,"2025-03-11":1951.91,"2025-03-12":1878.25,"2025-03-13":1851.82,"2025-03-14":1934.16,"2025-03-17":1942.23,"2025-03-18":1904.57,"2025-03-19":2031.06,"2025-03-20":1974.75,"2025-03-21":1973.93,"2025-03-24":2088.71,"2025-03-25":2075.64,"2025-03-26":1999.92,"2025-03-27":2004.08,"2025-03-28":1874.16,"2025-03-31":1827.71,"2025-04-01":1910.09,"2025-04-02":1911.45,"2025-04-03":1787.12,"2025-04-04":1810.21,"2025-04-07":1545.41,"2025-04-08":1466.67,"2025-04-09":1640.92,"2025-04-10":1514.67,"2025-04-11":1565.79,"2025-04-14":1636.58,"2025-04-15":1606.96,"2025-04-16":1588.6,"2025-04-17":1581.45,"2025-04-21":1573.7,"2025-04-22":1698.22,"2025-04-23":1786.03,"2025-04-24":1763.1,"2025-04-25":1802.16,"2025-04-28":1797.17,"2025-04-29":1821.65,"2025-04-30":1786.69,"2025-05-01":1842.82,"2025-05-02":1839.68,"2025-05-05":1816.44,"2025-05-06":1784.79,"2025-05-07":1795.82,"2025-05-08":2117.83,"2025-05-09":2331.57,"2025-05-12":2460.36,"2025-05-13":2690.94,"2025-05-14":2605.1,"2025-05-15":2530.98,"2025-05-16":2591.8,"2025-05-19":2518.82,"2025-05-20":2501.28,"2025-05-21":2512.79,"2025-05-22":2634.51,"2025-05-23":2560.98,"2025-05-27":2687.53,"2025-05-28":2617.79,"2025-05-29":2650.12,"2025-05-30":2574.41,"2025-06-02":2532.44,"2025-06-03":2625.16,"2025-06-04":2623.72,"2025-06-05":2528.96,"2025-06-06":2484.02,"2025-06-09":2580.59,"2025-06-10":2773.68,"2025-06-11":2813.35,"2025-06-12":2695,"2025-06-13":2527.72,"2025-06-16":2660.53,"2025-06-17":2528.36,"2025-06-18":2492.42,"2025-06-20":2414.85,"2025-06-23":2312.77,"2025-06-24":2434.24,"2025-06-25":2432.79,"2025-06-26":2435.87,"2025-06-27":2412.67,"2025-06-30":2515.71,"2025-07-01":2402.87,"2025-07-02":2604.73,"2025-07-03":2586.02,"2025-07-07":2543.97,"2025-07-08":2610.61,"2025-07-09":2765.01,"2025-07-10":2816.21,"2025-07-11":3007.6,"2025-07-14":3000.33,"2025-07-15":3040.88,"2025-07-16":3384.23,"2025-07-17":3412.33,"2025-07-18":3551.59,"2025-07-21":3736.46,"2025-07-22":3670.14,"2025-07-23":3587.75,"2025-07-24":3732.79,"2025-07-25":3641.14,"2025-07-28":3797.36,"2025-07-29":3765.89,"2025-07-30":3760.68,"2025-07-31":3737.72,"2025-08-01":3518.4,"2025-08-04":3669.73,"2025-08-05":3571.66,"2025-08-06":3683.65,"2025-08-07":3867.6,"2025-08-08":4060.99,"2025-08-11":4259.39,"2025-08-12":4516.97,"2025-08-13":4738.99,"2025-08-14":4537.63,"2025-08-15":4383.45,"2025-08-18":4355.09,"2025-08-19":4142,"2025-08-20":4346.65,"2025-08-21":4224.1,"2025-08-22":4833,"2025-08-25":4420.34,"2025-08-26":4596.7,"2025-08-27":4565.7,"2025-08-28":4438.46,"2025-08-29":4340.78,"2025-09-02":4274.41,"2025-09-03":4475.32,"2025-09-04":4275.92,"2025-09-05":4331.54,"2025-09-08":4293,"2025-09-09":4295,"2025-09-10":4322.72,"2025-09-11":4423.73,"2025-09-12":4657.18,"2025-09-15":4493.41,"2025-09-16":4491.21,"2025-09-17":4517.62,"2025-09-18":4588.23,"2025-09-19":4440.68,"2025-09-22":4134.98,"2025-09-23":4153.43,"2025-09-24":4161.5,"2025-09-25":3911.59,"2025-09-26":4024.07,"2025-09-29":4188.32,"2025-09-30":4160.1,"2025-10-01":4334.53,"2025-10-02":4495.61,"2025-10-03":4519.48,"2025-10-06":4722.62,"2025-10-07":4479.44,"2025-10-08":4515.27,"2025-10-09":4338,"2025-10-10":3997.56,"2025-10-13":4251.96,"2025-10-14":4102.94,"2025-10-15":3983.21,"2025-10-16":3867.01,"2025-10-17":3827.76,"2025-10-20":3981.36,"2025-10-21":3995.69,"2025-10-22":3804,"2025-10-23":3859.4,"2025-10-24":3926.53,"2025-10-27":4193.96,"2025-10-28":4039.39,"2025-10-29":3905.71,"2025-10-30":3686.93,"2025-10-31":3886.15,"2025-11-03":3587.97,"2025-11-04":3213.52,"2025-11-05":3450.98,"2025-11-06":3306.41,"2025-11-07":3465.25,"2025-11-10":3571.95,"2025-11-11":3438.26,"2025-11-12":3416.4,"2025-11-13":3171.65,"2025-11-14":3137.75,"2025-11-17":3004.66,"2025-11-18":3123.2,"2025-11-19":2945.29,"2025-11-20":2835.29,"2025-11-21":2737.86,"2025-11-24":2972.7,"2025-11-25":2929.1,"2025-11-26":3024.86,"2025-11-28":3056.38,"2025-12-01":2757.82,"2025-12-02":2979.72,"2025-12-03":3138.26,"2025-12-04":3141.36,"2025-12-05":3022.52,"2025-12-08":3135.91,"2025-12-09":3327.18,"2025-12-10":3355.44,"2025-12-11":3221.73,"2025-12-12":3081.9,"2025-12-15":2929.18,"2025-12-16":2947.53,"2025-12-17":2823.05,"2025-12-18":2781.26,"2025-12-19":2995.52,"2025-12-22":2976.31,"2025-12-23":2969.75,"2025-12-24":2943.03,"2025-12-26":2931.53,"2025-12-29":2929.77,"2025-12-30":2958.84,"2025-12-31":2975.67,"2026-01-02":3117.99,"2026-01-05":3241.93,"2026-01-06":3241.71,"2026-01-07":3139.18,"2026-01-08":3107.29,"2026-01-09":3073.65,"2026-01-12":3102.57,"2026-01-13":3204.59,"2026-01-14":3383.68,"2026-01-15":3288.23,"2026-01-16":3292.82,"2026-01-20":3006.66,"2026-01-21":3031.84,"2026-01-22":2939.02,"2026-01-23":2940.16,"2026-01-26":2901.82,"2026-01-27":3020.77,"2026-01-28":3012.21,"2026-01-29":2805.85,"2026-01-30":2680.72,"2026-02-02":2322.07,"2026-02-03":2299.46,"2026-02-04":2172.02,"2026-02-05":1869.59,"2026-02-06":2054.23,"2026-02-09":2124.86,"2026-02-10":2011.55,"2026-02-11":1954.23,"2026-02-12":1915.85,"2026-02-13":2045.61,"2026-02-17":1994.71,"2026-02-18":1939.67,"2026-02-19":1950.29,"2026-02-20":1971.05,"2026-02-23":1860.56,"2026-02-24":1858.58,"2026-02-25":2075,"2026-02-26":2023.67,"2026-02-27":1923.14,"2026-03-02":2035.5,"2026-03-03":1978.34,"2026-03-04":2150.13,"2026-03-05":2092.43,"2026-03-06":1978.63,"2026-03-09":2033.91,"2026-03-10":2037.02,"2026-03-11":2076.06,"2026-03-12":2069.59,"2026-03-13":2102.48,"2026-03-16":2330.92,"2026-03-17":2320.22,"2026-03-18":2185.85,"2026-03-19":2141.19,"2026-03-20":2132.91,"2026-03-23":2154.46,"2026-03-24":2116.87,"2026-03-25":2172.69,"2026-03-26":2049.12,"2026-03-27":1991.71,"2026-03-30":2023.7,"2026-03-31":2096.54,"2026-04-01":2141.43,"2026-04-02":2065.34,"2026-04-06":2144.25,"2026-04-07":2113.39,"2026-04-08":2211.04,"2026-04-09":2216.42,"2026-04-10":2253.17,"2026-04-13":2262.33,"2026-04-14":2313.32,"2026-04-15":2375.05,"2026-04-16":2359.7,"2026-04-17":2427.92,"2026-04-20":2331.78,"2026-04-21":2298.41,"2026-04-22":2397.79,"2026-04-23":2312.88,"2026-04-24":2321.6,"2026-04-27":2289.14,"2026-04-28":2301.96,"2026-04-29":2233.7,"2026-04-30":2261.99,"2026-05-01":2304.85,"2026-05-04":2356.52,"2026-05-05":2371.94,"2026-05-06":2348.5,"2026-05-07":2295.98,"2026-05-08":2316.05,"2026-05-11":2340.43,"2026-05-12":2285.09,"2026-05-13":2256.53,"2026-05-14":2298.34,"2026-05-15":2223.35,"2026-05-18":2125.07,"2026-05-19":2113.15,"2026-05-20":2139.12,"2026-05-21":2142.83,"2026-05-22":2065.54,"2026-05-26":2074.29,"2026-05-27":2057.47,"2026-05-28":2014.55,"2026-05-29":2016.96,"2026-06-01":2004.53,"2026-06-02":1912.28,"2026-06-03":1803.41,"2026-06-04":1776.94,"2026-06-05":1574.06,"2026-06-08":1684.78,"2026-06-09":1657.33,"2026-06-10":1630.15,"2026-06-11":1681.26,"2026-06-12":1665.92,"2026-06-15":1821.89,"2026-06-16":1795.41,"2026-06-17":1734.72,"2026-06-18":1705.39,"2026-06-22":1734.59,"2026-06-23":1662.58,"2026-06-24":1584.58,"2026-06-25":1559.42,"2026-06-26":1574.51,"2026-06-29":1625.6,"2026-06-30":1580.53,"2026-07-01":1618.09,"2026-07-02":1700.15,"2026-07-06":1792.76,"2026-07-07":1790.45,"2026-07-08":1740.98,"2026-07-09":1748.51,"2026-07-10":1792.68,"2026-07-13":1774.92,"2026-07-14":1876.74,"2026-07-15":1924.15,"2026-07-16":1875.59,"2026-07-17":1843.76,"2026-07-20":1898.46,"2026-07-21":1923.39,"2026-07-22":1925.13,"2026-07-23":1875.65,"2026-07-24":1863.83,"2026-07-27":1948.31,"2026-07-28":1922.23,"2026-07-29":1888.56,"2026-07-30":1923.68,"2026-07-31":1868.19,"2026-08-03":1870.2,"2026-08-04":1875.26,"2026-08-05":1917.03,"2026-08-06":1910.06,"2026-08-07":1918.85,"2026-08-10":1878.51,"2026-08-11":1881.9,"2026-08-12":1879.38,"2026-08-13":1887.41,"2026-08-14":1880.89,"2026-08-17":1907.25,"2026-08-18":1913.28,"2026-08-19":2102.02,"2026-08-20":2323.77,"2026-08-21":2413.55,"2026-08-24":2471.4,"2026-08-25":2463.42,"2026-08-26":2470.79,"2026-08-27":2498.21,"2026-08-28":2435.69,"2026-08-31":2481.84,"2026-09-01":2419.18,"2026-09-02":2392.99,"2026-09-03":2518.18,"2026-09-04":2455.84,"2026-09-08":2482.32,"2026-09-09":2465.49,"2026-09-10":2462.54,"2026-09-11":2539.49,"2026-09-14":2540,"2026-09-15":2416.65,"2026-09-16":2408.6,"2026-09-17":2448.95,"2026-09-18":2636.71,"2026-09-21":2761.83,"2026-09-22":2751.74,"2026-09-23":2678.97,"2026-09-24":2696.95,"2026-09-25":2693.34,"2026-09-28":2673.5,"2026-09-29":2690.01,"2026-09-30":2669.61,"2026-10-01":2700.7,"2026-10-02":2668.04,"2026-10-05":2709.25,"2026-10-06":2691.91,"2026-10-07":2571.09,"2026-10-08":2464.59,"2026-10-09":2477.54,"2026-10-12":2521.59,"2026-10-13":2508.46,"2026-10-14":2430.98,"2026-10-15":2452.9,"2026-10-16":2413.21,"2026-10-19":2395.04,"2026-10-20":2437.92,"2026-10-21":2494.54,"2026-10-22":2387.2,"2026-10-23":2394.51,"2026-10-26":2318.2,"2026-10-27":2347.98,"2026-10-28":2371.51,"2026-10-29":2336.89,"2026-10-30":2240.32,"2026-11-02":2248.39,"2026-11-03":2290.83,"2026-11-04":2420.99,"2026-11-05":2250.53,"2026-11-06":2229.37,"2026-11-09":2129.73,"2026-11-10":2059.6,"2026-11-11":2082.2,"2026-11-12":2016.63,"2026-11-13":1948.5,"2026-11-16":1821.06,"2026-11-17":1800.72,"2026-11-18":1754.22,"2026-11-19":1761.21,"2026-11-20":1602.42,"2026-11-23":1725.51,"2026-11-24":1676.24,"2026-11-25":1689.99,"2026-11-27":1667.45,"2026-11-30":1630.52,"2026-12-01":1686.23,"2026-12-02":1673.93,"2026-12-03":1615.11,"2026-12-04":1538.54,"2026-12-07":1456.98,"2026-12-08":1434.42,"2026-12-09":1503.56,"2026-12-10":1464.03,"2026-12-11":1436.74,"2026-12-14":1432.6,"2026-12-15":1404.09,"2026-12-16":1354.25}};
 const priceAt=(a,d)=>d&&Object.hasOwn(marketHistory[a],d)?marketHistory[a][d]:null;
 const usdText=n=>digits(n,2,2);
-const initialQuote={"BTC":46131.95,"ETH":1487.33,"stamp":1797533156872,"vendor":"Binance","unit":"USDT"};
+const initialQuote={"BTC":45932.44,"ETH":1490.28,"stamp":1797536957480,"vendor":"Binance","unit":"USDT"};
 const marketPref='phyrex-paired-market-v1';
 const marketSources=['Coinbase','Kraken','Binance'];
 const quoteTime=(ms,full=true)=>{
@@ -2392,6 +2612,560 @@ document.addEventListener('click',e=>{
  case 'reloadWall':loadWall();break
  }
 });
+
+
+// Estimate the value of reported changes using a historical spot close.
+// These functions never consult the live quote. Reported changes and differences
+// in aggregate holdings are deliberately kept separate.
+function dayDollars(n,price){
+ return Number.isFinite(n)&&Number.isFinite(price)&&price>0?n*price:null
+}
+function flowUSD(n,signed=true){
+ if(!Number.isFinite(n))return '—';
+ const v=Math.abs(n),precision=v>0&&v<.01?Math.min(12,1-Math.floor(Math.log10(v))):2;
+ return (n<0?'−':n>0&&signed?'+':'')+'$'+digits(v,2,precision)
+}
+const flowHistorical=(n,date,a=asset)=>flowUSD(dayDollars(n,priceAt(a,date)));
+const flowColored=n=>`<span class="${cl(n)}">${flowUSD(n)}</span>`;
+function flowTotals(rows){
+ const list=rows.filter(r=>Number.isFinite(r.usd)&&Number.isFinite(r.d));
+ let net=0,added=0,sold=0,units=0,plus=0,minus=0;
+ for(const {usd,d} of list){
+  units+=d;net+=usd;
+  if(d>0){added+=usd;plus++}
+  if(d<0){sold+=usd;minus++}
+ }
+ return {net:list.length?net:null,added:list.length?added:null,sold:list.length?sold:null,units:list.length?units:null,plus,minus,n:list.length}
+}
+const flowScopes=()=>Object.entries(duoScopes).map(([k,v])=>[k,v[0]]);
+function flowFundName(scope,a){
+ const spec=duoScopes[scope];
+ return spec[1]?spec[a==='BTC'?1:2].join(' + '):spec[0]
+}
+const flowBucketCache=new Map();
+function flowSeries(a,scope){
+ const id=a+'-'+scope;
+ if(flowBucketCache.has(id))return flowBucketCache.get(id);
+ const list=[],spec=duoScopes[scope],raw=scope==='source',codes=spec[a==='BTC'?1:2];
+ let prev='';
+ for(const [date,group] of db[a].lookup){
+  const r=group.at(-1),funds=raw?[]:r.full.filter(f=>f.region==='美国'&&(!codes||codes.includes(f.code)));
+  const h=raw?r.total:sumProp(funds,'hold');
+  const d=raw?r.delta:h==null?null:sumProp(funds,'chg');
+  const price=priceAt(a,date),universe=raw?r.regions.slice().sort().join('|'):funds.filter(x=>x.hold!=null).map(f=>f.code).join('|');
+  list.push({date,h,d,price,usd:dayDollars(d,price),boundary:!!prev&&universe!==prev,col:r.col,dup:group.length>1});
+  prev=universe
+ }
+ flowBucketCache.set(id,list);
+ return list
+}
+function flowSlice(a,scope,from,to){return flowSeries(a,scope).filter(x=>x.date>=from&&x.date<=to)}
+const flowModes=[['added','增持日合计'],['sold','减持日合计'],['net','净变化']];
+function flowPaired(rows){
+ const valid=[];
+ for(const r of rows){
+  const BTC=dayDollars(r.BTC.d,priceAt('BTC',r.date)),ETH=dayDollars(r.ETH.d,priceAt('ETH',r.date));
+  if(BTC==null||ETH==null)continue;
+  valid.push({BTC,ETH,b:r.BTC.d,e:r.ETH.d})
+ }
+ return {BTC:flowTotals(valid.map(r=>({d:r.b,usd:r.BTC}))),ETH:flowTotals(valid.map(r=>({d:r.e,usd:r.ETH}))),n:valid.length}
+}
+function flowMultiple(b,e){
+ if(![b,e].every(Number.isFinite))return '暂无可比金额';
+ if(!b&&!e)return '双方均为零';
+ if(!b||!e)return (b?'ETH':'BTC')+' 为零';
+ if(Math.sign(b)!==Math.sign(e))return b>0?'BTC 增 · ETH 减':'BTC 减 · ETH 增';
+ const large=Math.max(Math.abs(e),Math.abs(b)),small=Math.min(Math.abs(e),Math.abs(b)),factor=large/small;
+ if(!Number.isFinite(factor))return '—';
+ if(factor===1)return '金额相同';
+ return (Math.abs(e)>Math.abs(b)?'ETH 是 BTC 的 ':'BTC 是 ETH 的 ')+(factor<1.005?'约 1':digits(factor,2,2))+' 倍'
+}
+function flowModeButtons(mode){
+ return `<div class="duoTabs fxModes" role="group" aria-label="金额对比指标">${flowModes.map(([k,label])=>`<button type="button" data-fxmode="${k}" class="${k===mode?'chosen':''}" aria-pressed="${k===mode}">${label}</button>`).join('')}</div>`
+}
+function flowPairCard(){
+ const c=duo,stats=flowPaired(duoData.rows),mode=c.valuation||'added',b=stats.BTC[mode],e=stats.ETH[mode];
+ const max=Math.max(Math.abs(b),Math.abs(e));
+ const name=flowModes.find(x=>x[0]===mode)[1];
+ const calc=mode==='net'?'逐日相加，增减方向相反时不计算倍数。':mode==='added'?'各自只加总净增持日的金额。':'各自只加总净减持日的金额，倍数按绝对值计算。';
+ const lead=mode==='net'&&b<0&&e<0?'净减持金额':mode==='net'&&b>0&&e>0?'净增持金额':mode==='net'?'净变化对比':mode==='sold'?'减持金额对比':'购买力对比';
+ const line=a=>{
+  const z=stats[a],v=z[mode],n=mode==='net'?z.n:mode==='added'?z.plus:z.minus;
+  const length=max?Math.abs(v)/max*100:0;
+  return `<div class="fxLine"><button class="fxTicker" type="button" data-fx-open="${a}" title="查看 ${a} 资金分析" aria-label="查看 ${a} 资金分析">${coin(a)}<b>${a}</b>${ico("right",12)}</button><span class="fxName">${flowFundName(c.scope,a)}</span><span class="fxDays">${digits(n)} 天</span><span class="fxRail" aria-hidden="true"><i style="width:${length}%;background:var(--${a.toLowerCase()})"></i></span><strong class="fxVal ${cl(v)}">${flowUSD(v)}</strong></div>`
+ };
+ return `<section class="panel fxPair" id="fxPair" aria-label="BTC 与 ETH 按当日价累计"><div class="fxHead"><div class="fxTitle"><h2>资金流对比</h2><span>按当日价累计 · USD</span></div>${flowModeButtons(mode)}</div>
+ <div class="fxBody"><div class="fxLines">${line('BTC')}${line('ETH')}</div><div class="fxRatio" aria-live="polite"><span>${lead}</span><strong>${flowMultiple(b,e)}</strong><small>${digits(stats.n)} / ${digits(duoData.rows.length)} 个共同持仓日可估值</small></div></div>
+ <div class="fxBottom"><span>${calc}日净变化 × 当日纽约 16:00 价格，仅为估值。</span><div>${c.scope==='blackrock'?'':'<button data-fxscope="blackrock" type="button">贝莱德对比</button>'}<button type="button" data-fxpeers>查看全部机构 ${ico('right',14)}</button></div></div>
+ </section>`
+}
+function flowPeers(){
+ const c=duo,mode=c.valuation||'added',name=flowModes.find(r=>r[0]===mode)[1];
+ const peers=Object.keys(duoScopes).filter(k=>duoScopes[k][1]).map(k=>{
+  const rows=duoSeries(k).filter(x=>x.date>=c.from&&x.date<=c.to);
+  const summary=flowPaired(rows);
+  return {k,n:summary.n,b:summary.BTC[mode],e:summary.ETH[mode]}
+ }).sort((x,y)=>(Math.abs(y.b)+Math.abs(y.e))-(Math.abs(x.b)+Math.abs(x.e)));
+ modal('机构资金流对比',`<div class="fxPeers"><div class="fxHead"><span>${c.from} 至 ${c.to}</span>${flowModeButtons(mode)}</div>
+ <p>${name}按当日价累计，单位为美元。各机构单独匹配 BTC 和 ETH 的有效日期。点击机构名查看持仓和每日明细。</p>
+ <div class="scroller"><table><thead><tr><th>机构</th><th>有效天数</th><th>BTC</th><th>ETH</th><th>金额对比</th></tr></thead><tbody>${peers.map(({k,n,b,e})=>`<tr><td><button class="linky" data-fxscope="${k}">${duoScopes[k][0]} ${ico('right',13)}</button><small>${flowFundName(k,'BTC')} / ${flowFundName(k,'ETH')}</small></td><td>${digits(n)}</td><td>${flowColored(b)}</td><td>${flowColored(e)}</td><td>${flowMultiple(b,e)}</td></tr>`).join('')}</tbody></table></div>
+ <p>同向时以较大的金额绝对值除以较小的金额。任一方为零、方向相反或缺少可比记录时不计算倍数。</p></div>`,'fxModal')
+}
+document.addEventListener('click',event=>{
+ if(page!==4)return;
+ const el=event.target.closest('[data-fxmode],[data-fxpeers],[data-fxscope]');if(!el)return;
+ if(el.hasAttribute('data-fxpeers')){flowPeers();return}
+ if(el.dataset.fxscope){
+  close();const s=$('#duo-scope');s.value=el.dataset.fxscope;s.dispatchEvent(new Event('change',{bubbles:true}));window.scrollTo(0,0);return
+ }
+ if(el.dataset.fxmode){
+  const inModal=!!el.closest('dialog');
+  duo.valuation=el.dataset.fxmode;$('#fxPair').outerHTML=flowPairCard();stateURL();fitValues();
+  if(inModal)flowPeers();
+  $( (inModal?'#modal':'#fxPair')+' [data-fxmode="'+duo.valuation+'"]')?.focus({preventScroll:true})
+ }
+});
+function flowMethod(){
+ return `<h3>按当日价累计</h3><p>用每个记录日披露的净变化量乘当日纽约时间 16:00 的 Binance 现货价格，再把每天的估值相加。按 1 USDT 约等于 1 美元换算，保留原始精度计算。该值不能还原实际成交价、申购赎回金额或日内买卖总额。</p>
+ <p>增持日合计只计入正值，减持日合计只计入负值。两者相加为净变化。双币对比只纳入双方均披露持仓、净变化且均有价格的日期，同一机构的产品先按日合计，未披露的产品不补零。两边同向且非零时比较金额绝对值。</p>
+ <p>资金分析使用所选币种自己的记录日。按纽约日期去重，同日多列取末列，未标日期的记录排除。历史记录页及原有区间统计仍按原始列逐条展示。持仓差和净变化之和可能不同。</p>`
+}
+function cashOnDate(d,a,date){
+ const px=priceAt(a,date),usd=dayDollars(d,px);
+ return `<div class="between"><small>当日价格 (USDT)</small><b>${usdText(px)}</b></div><div class="between"><small>按当日价折算</small><b>${flowColored(usd)}</b></div>`
+}
+
+
+
+// Dollar flows by observed date. Empty intervals stay empty, including exchange holidays.
+function heatBuckets(rows,grain){
+ if(!rows.length)return [];
+ const start=rows[0].date,end=rows.at(-1).date,weekDay=d=>(dt(d).getUTCDay()+6)%7;
+ const byDate=new Map(rows.map(r=>[r.date,r]));
+ const bins=[];
+ let from=start;
+ while(from<=end){
+  const monthEnd=()=>add(monthAt(from,1)+'-01',-1);
+  let to=grain==='month'?monthEnd():grain==='week'?add(from,6-weekDay(from)):from;
+  if(to>end)to=end;
+  const b={from,to,count:0,valid:0,d:null,usd:null};
+  for(let t=from;t<=to;t=add(t,1)){
+   const r=byDate.get(t);if(!r)continue;
+   b.count++;
+   if(!Number.isFinite(r.d)||!Number.isFinite(r.usd))continue;
+   b.valid++;b.d=(b.d??0)+r.d;b.usd=(b.usd??0)+r.usd
+  }
+  bins.push(b);
+  from=add(to,1)
+ }
+ return bins
+}
+function heatFormat(n,small=false){
+ if(n==null)return '—';
+ if(n===0)return '0';
+ const m=Math.abs(n),s=n<0?'−':'+';
+ if(m<.01)return s+'<0.01';
+ if(m>=1e8-(small?5000:500))return s+digits(m/1e8,0,small?1:2)+'亿';
+ if(m>=1e4-(small ? .5 : .005))return s+digits(m/1e4,0,small?0:(m<1e6?2:1))+'万';
+ return s+digits(m,0,small&&m>=1?0:2)
+}
+function heatUsd(n){
+ if(n==null)return '—';
+ const sign=n>0?'+':n<0?'−':'',m=Math.abs(n);
+ return sign+'$'+digits(m,2,m>0&&m<.01?Math.min(12,1-Math.floor(Math.log10(m))):2)
+}
+const heatView=(()=>{
+ const granularities={day:'日',week:'周',month:'月'};
+ let active=null;
+ function create(rows,a,grain,anchor){
+  const bins=heatBuckets(rows,grain);
+  const peak=Math.max(1,...bins.map(b=>Math.abs(b.usd??0)));
+  const pages=[];
+  bins.forEach((b,i)=>{
+   const group=grain==='day'?b.from.slice(0,7):grain==='month'?b.from.slice(0,4):Math.floor((bins.length-i-1)/12);
+   if(!pages.length||pages.at(-1).group!==group)pages.push({group,items:[]});
+   pages.at(-1).items.push(b)
+  });
+  const p=pages.findIndex(x=>x.items[0].from<=anchor&&x.items.at(-1).to>=anchor);
+  pages.forEach(x=>{
+   const first=x.items[0],last=x.items.at(-1);
+   x.label=grain==='day'?x.group.slice(0,4)+' 年 '+Number(x.group.slice(5))+' 月':grain==='month'?x.group+' 年':first.from+' – '+last.to.slice(first.from.slice(0,4)===last.to.slice(0,4)?5:0);
+  });
+  return {rows,a,grain,peak,pages,anchor,p:p<0?pages.length-1:p}
+ }
+ const selectedDate=(m,b)=>m.rows.findLast(r=>r.date>=b.from&&r.date<=b.to)?.date||b.to;
+ const range=b=>b.from===b.to?b.from:b.from+' 至 '+b.to;
+ const coverage=b=>b.count?'有效 '+digits(b.valid)+' / '+digits(b.count)+' 个记录日':'暂无记录';
+ function readout(m,b){
+  const date=range(b),explain=b.count?'未披露变化或缺少价格':'没有持仓记录';
+  return `<span class="hm23Date">${date}</span>${b.valid?`<span>估值 <b class="${cl(b.usd)}">${esc(heatUsd(b.usd))}</b></span><span>净变化 <b class="${cl(b.d)}">${delta(b.d)} ${m.a}</b></span>`:`<span>${explain}</span>`}<small>${coverage(b)}</small>`
+ }
+ function draw(m){
+  const {a,grain,p,pages,peak}=m,{items,label}=pages[p];
+  const day=grain==='day',week=grain==='week';
+  const withWeekends=day&&items.some(b=>b.count&&[0,6].includes(dt(b.from).getUTCDay()));
+  const shown=day&&!withWeekends?items.filter(b=>![0,6].includes(dt(b.from).getUTCDay())):items;
+  m.shown=shown;
+  let index=shown.findIndex(b=>b.from<=m.anchor&&b.to>=m.anchor);
+  if(index<0&&m.anchor)index=shown.findLastIndex(b=>b.valid&&b.to<=m.anchor);
+  if(index<0)index=shown.findLastIndex(b=>b.valid);
+  if(index<0)index=shown.length-1;
+  m.picked=index;
+  const columns=day?(withWeekends?7:5):4;
+  const head=day?[...'一二三四五六日'].slice(0,columns).map(s=>'<span class="hm23Day">周'+s+'</span>').join(''):'';
+  const pad=day&&shown.length?'<span aria-hidden="true"></span>'.repeat((dt(shown[0].from).getUTCDay()+6)%7):'';
+  const matrix=shown.map((b,i)=>{
+   const level=b.usd==null?'none':b.usd===0?'zero':(b.usd>0?'in':'out')+Math.ceil(4*Math.sqrt(Math.abs(b.usd)/peak));
+   const text=day?Number(b.from.slice(8)):week?nice(b.from)+' – '+nice(b.to):Number(b.from.slice(5,7))+' 月';
+   const hint=range(b)+' · '+(b.valid?'估值 '+heatUsd(b.usd)+' · 净变化 '+delta(b.d)+' '+a:'暂无估值')+' · '+coverage(b);
+   return `<button type="button" class="hm23Cell hm23-${level}" data-hm-cell="${i}" title="${esc(hint)}" aria-label="${esc(hint)}" aria-pressed="${i===index}" tabindex="${i===index?0:-1}"><span>${text}</span><b>${esc(heatFormat(b.usd))}</b><b class="hm23Short">${esc(heatFormat(b.usd,true))}</b>${b.valid>0&&b.valid<b.count?'<i aria-hidden="true"></i>':''}</button>`
+  }).join('');
+  const prevNext=(n,id,t)=>`<button type="button" class="hm23Arrow" aria-label="${t}" data-hm-page="${n}" ${p+n<0||p+n>=pages.length?'disabled':''}>${ico(id,16)}</button>`;
+  const period=`<div class="hm23Pages">${prevNext(-1,'left','热力图上一页')}<select class="hm23Select" aria-label="热力图显示时段" ${pages.length===1?'disabled':''}>${pages.map((x,j)=>`<option value="${j}"${j===p?' selected':''}>${x.label}</option>`).join('')}</select>${prevNext(1,'right','热力图下一页')}</div>`;
+  return `<div class="hm23Head"><h2>资金流热力图</h2><div class="seg hm23Mode" role="group" aria-label="热力图统计周期">${Object.entries(granularities).map(([k,v])=>`<button type="button" class="${grain===k?'on':''}" data-hm-mode="${k}" aria-pressed="${grain===k}">按${v}</button>`).join('')}</div></div>
+  <div class="hm23Tools">${period}<div class="hm23Scale" aria-label="颜色越深，绝对金额越大">净流出 ${['out4','out3','out2','out1','zero','in1','in2','in3','in4'].map(c=>'<i class="hm23-'+c+'"></i>').join('')} 净流入</div></div>
+  <div class="hm23Grid hm23-${grain}" style="--hm23cols:${columns}" role="group" aria-label="${a} ${label}，美元估值，可用方向键切换">${head}${pad}${matrix}</div>
+  <div class="hm23Info" aria-live="polite" aria-atomic="true">${shown.length?readout(m,shown[index]):'本页暂无交易日'}</div>
+  <div class="hm23Note">按每日净变化与当日价格估算（美元）。${week?'每周一开始，':''}${day?'浅灰横线为缺少数据，0 为持平。':'仅加总区间内有效记录，圆点标出部分缺失。'}</div>`
+ }
+ function select(root,i,focus=false){
+  const m=active;
+  if(!m?.shown[i])return;
+  const old=root.querySelector('[aria-pressed="true"][data-hm-cell]'),cell=root.querySelector('[data-hm-cell="'+i+'"]');
+  if(!cell)return;
+  if(old){old.setAttribute('aria-pressed','false');old.tabIndex=-1}
+  m.picked=i;m.anchor=selectedDate(m,m.shown[i]);
+  cell.setAttribute('aria-pressed','true');cell.tabIndex=0;
+  root.querySelector('.hm23Info').innerHTML=readout(m,m.shown[i]);
+  if(focus)cell.focus()
+ }
+ function navigate(root,n,selector){
+  const m=active;
+  if(!m?.pages[n])return;
+  m.p=n;m.anchor='';
+  root.innerHTML=draw(m);
+  if(m.shown.length)m.anchor=selectedDate(m,m.shown[m.picked]);
+  const control=root.querySelector(selector);
+  (control&&!control.disabled?control:root.querySelector('.hm23Select'))?.focus({preventScroll:true})
+ }
+ document.addEventListener('change',e=>{
+  const root=e.target.closest?.('.hm23');if(!active||!root||!e.target.matches('.hm23Select'))return;
+  navigate(root,+e.target.value,'.hm23Select')
+ });
+ document.addEventListener('click',e=>{
+  const root=e.target.closest?.('.hm23'),el=e.target.closest?.('button');if(!active||!root||!el||el.disabled)return;
+  const {hmMode:grain,hmPage:page,hmCell:i}=el.dataset;
+  if(grain&&Object.hasOwn(granularities,grain)){
+   const m=active;active=create(m.rows,m.a,grain,m.anchor);saveResearch({grain});
+   root.innerHTML=draw(active);
+   root.querySelector('[data-hm-mode="'+grain+'"]')?.focus({preventScroll:true})
+  }else if(page)navigate(root,active.p+Number(page),'[data-hm-page="'+page+'"]');
+  else if(i!=null)select(root,+i)
+ });
+ document.addEventListener('keydown',e=>{
+  const root=e.target.closest?.('.hm23'),el=e.target.closest?.('[data-hm-cell]');
+  if(!active||!root||!el||e.altKey||e.ctrlKey||e.metaKey)return;
+  const columns=getComputedStyle(root.querySelector('.hm23Grid')).gridTemplateColumns.split(' ').length;
+  const i=+el.dataset.hmCell,last=active.shown.length-1;
+  const target={ArrowRight:i+1,ArrowLeft:i-1,ArrowUp:i-columns,ArrowDown:i+columns,Home:0,End:last};
+  if(!Object.hasOwn(target,e.key))return;
+  e.preventDefault();select(root,Math.max(0,Math.min(last,target[e.key])),true)
+ });
+ for(const event of ['pointerover','pointerout'])document.addEventListener(event,e=>{
+  if(!active||e.pointerType==='touch')return;
+  const el=e.target.closest?.('[data-hm-cell]');if(!el||el.contains(e.relatedTarget))return;
+  const root=el.closest('.hm23'),i=event==='pointerover'?+el.dataset.hmCell:active.picked;
+  if(root&&active.shown[i])root.querySelector('.hm23Info').innerHTML=readout(active,active.shown[i])
+ });
+ return function heatView(rows,a){
+  if(!rows.length){active=null;return '<div class="hm23"><h2>资金流热力图</h2><div class="hm23Info">所选区间没有记录。</div></div>'}
+  const anchor=active?.a===a&&active.rows[0].date===rows[0].date&&active.rows.at(-1).date===rows.at(-1).date?active.anchor:rows.at(-1).date;
+  active=create(rows,a,readResearch().grain,anchor);
+  return '<div class="hm23">'+draw(active)+'</div>'
+ }
+})();
+
+
+
+// Observations are already date-sorted and unique. A change in coverage invalidates
+// the change into that day. Its closing holding can still anchor subsequent days.
+function sigStats(rows){
+ const usable=r=>r&&!r.boundary&&Number.isFinite(r.d);
+ const valid=rows.filter(usable);
+ let hi=null,lo=null,run=null,up=null,down=null;
+ for(const r of rows){
+  if(!usable(r)||r.d===0){run=null;continue}
+  const direction=Math.sign(r.d);
+  if(direction>0&&(!hi||r.d>=hi.d))hi=r;
+  if(direction<0&&(!lo||r.d<=lo.d))lo=r;
+  const prev=run?.dir===direction?run:null;
+  run={dir:direction,from:prev?.from??r.date,to:r.date,n:(prev?.n??0)+1,net:(prev?.net??0)+r.d};
+  if(direction>0&&run.n>=(up?.n??0))up=run;
+  if(direction<0&&run.n>=(down?.n??0))down=run
+ }
+ const last=rows.at(-1),value=usable(last)?last.d:null;
+ const le=value==null?null:valid.filter(r=>r.d<=value).length;
+ return {hi,lo,up,down,run,value,n:valid.length,le,rank:le==null?null:100*le/valid.length}
+}
+const sigNum=n=>digits(n,0,0);
+const sigRange=(from,to)=>from===to?from:from+' 至 '+to;
+function extremesView(rows,a){
+ const stats=sigStats(rows);
+ const {hi,lo,up,down,run,value,n,le,rank}=stats;
+ const card=(label,v,tint,line='',extra='')=>`<div class="sgCard"><div>${label}</div><b class="${tint}">${v}</b><div>${line}</div>${extra}</div>`;
+ const peak=(label,r)=>r?card(label,delta(r.d),cl(r.d),r.date+(Number.isFinite(r.usd)?' · ≈ '+flowUSD(r.usd):'')):card(label,'—','',n?'无匹配记录':'暂无数据');
+ const longest=(label,r)=>r?card(label,sigNum(r.n)+' 日',cl(r.dir),sigRange(r.from,r.to)+'<br>合计 '+delta(r.net)+' '+a):card(label,'—','',n?'无匹配记录':'暂无数据');
+ const current=run?card('当前连续', (run.dir>0?'增持 ':'减持 ')+sigNum(run.n)+' 日',cl(run.dir),sigRange(run.from,run.to)+'<br>合计 '+delta(run.net)+' '+a):card('当前连续',value===0?'持平':'—','',value===0?'连续记录已中断':'末日无可比日变');
+ const meter=rank==null?'':`<div class="sgMeter" aria-hidden="true"><i style="width:${rank.toFixed(3)}%"></i></div>`;
+ const band=card('末日净变化百分位',pct(rank),'',rank==null?'末日无可比日变':delta(value)+' '+a+' · '+sigNum(le)+' / '+sigNum(n)+' 日',meter);
+ return `<div class="sgBox"><div class="sgHead"><h2>历史极值与连续增减持</h2><span>${a} · ${sigNum(n)} 个有效日</span></div>
+ <div class="sgGrid">${peak('单日最大增持',hi)}${peak('单日最大减持',lo)}${band}${longest('最长连续增持',up)}${longest('最长连续减持',down)}${current}</div>
+ <div class="sgNote">${rows.length?sigRange(rows[0].date,rows.at(-1).date)+' · ':''}百分位为净变化小于或等于末日的有效日占比。按披露日计，持平、缺失或统计范围改变会中断连续记录。<details><summary>统计说明</summary>只统计所选区间。净变化按带正负号的枚数比较，缺失和统计范围变更日不计入样本。并列极值或相同长度的连续记录取最近一次。极值下的美元金额按当天价格估算。</details></div></div>`
+}
+
+// Each n-day window needs a preceding observation. Count overlapping windows
+// explicitly and show how many individual disclosures confirm the net direction.
+function sigWindows(rows,n){
+ const out=[];
+ for(let i=n;i<rows.length;i++){
+  const start=rows[i-n],end=rows[i];
+  if(!Number.isFinite(start.h)||start.h<=0||!Number.isFinite(start.price)||start.price<=0)continue;
+  const days=rows.slice(i-n,i+1),dir=Math.sign(end.h-start.h);
+  let valid=true,count=0;
+  for(let j=1;j<=n;j++){
+   const r=days[j];
+   if(r.boundary||!Number.isFinite(r.h)||r.h<0||!Number.isFinite(r.price)||r.price<=0||!Number.isFinite(r.d)){valid=false;break}
+   if(dir&&Math.sign(r.d)===dir&&Math.sign(r.h-days[j-1].h)===dir)count++
+  }
+  if(!valid)continue;
+  const price=100*(end.price-start.price)/start.price,hold=100*(end.h-start.h)/start.h;
+  const kind=dir!==0&&dir*price<0?(dir>0?'acc':'dist'):'same';
+  out.push({i,start,end,days,dir,price,hold,kind,count,steady:count===n})
+ }
+ return out
+}
+const sgViews=['all','acc','dist'],sgNames={acc:'价跌 · 持仓增',dist:'价涨 · 持仓减',same:'无背离'};
+const sgWidths=[3,5,10,20],sgLimit=5;
+let sgConfig={n:5,filter:'all',only:false,p:0,index:null},sgInputs=null;
+function sigGraph(r){
+ const vals=k=>r.days.map(d=>100*(d[k]-r.start[k])/r.start[k]);
+ const p=vals('price'),h=vals('h');
+ const low=Math.min(0,...p,...h),high=Math.max(0,...p,...h),span=high-low;
+ const y=v=>span?6+58*(high-v)/span:35;
+ const line=(items,color)=>`<polyline fill="none" stroke="${color}" stroke-width="1.85" stroke-linejoin="round" vector-effect="non-scaling-stroke" points="${items.map((v,i)=>(4+292*i/(items.length-1)).toFixed(1)+','+y(v).toFixed(2)).join(' ')}"/><circle cx="296" cy="${y(items.at(-1))}" r="2.8" fill="${color}"/>`;
+ return `<div class="sgPlot"><svg role="img" aria-label="相对起点，价格 ${pct(r.price,true)}，持仓 ${pct(r.hold,true)}" viewBox="0 0 300 70" preserveAspectRatio="none"><path d="M0 ${y(0)}H300" stroke="#b9c6d0" stroke-dasharray="3 4" vector-effect="non-scaling-stroke"/>${line(p,'#b85b24')}${line(h,'#265b7d')}</svg><span>相对起点涨跌幅 · 虚线为 0%</span></div>`
+}
+function sigDetail(r,a,isLast,n){
+ if(!r)return `<div class="sgNone">末日窗口不可比。需要连续 ${sigNum(n)} 个完整披露日及其前一笔持仓和价格。</div>`;
+ const describe=(key,label,k,fmt)=>`<div class="sgMeasure"><span><i class="sgLine ${key}"></i>${label}</span><b class="${cl(k)}">${pct(k,true)}</b><small>${fmt(r.start[key])} → ${fmt(r.end[key])}</small></div>`;
+ return `<div class="sgInspect"><div class="sgCap"><b>${sgNames[r.kind]}</b><span>${isLast?'最新窗口':'历史窗口'} · ${sigRange(r.start.date,r.end.date)}</span>${isLast?'':'<button type="button" data-sg="latest">回到最新</button>'}</div>
+ <div class="sgData">${describe('price','价格 (USDT)',r.price,x=>digits(x,2,2))}${describe('h','持仓 ('+a+')',r.hold,x=>num(x))}${sigGraph(r)}</div></div>`
+}
+function divergenceView(rows,a){
+ sgInputs={rows,a};Object.assign(sgConfig,readResearch());sgConfig.p=0;sgConfig.index=null;
+ return `<div class="sgBox" data-sg-root>${sigBody(rows,a)}</div>`
+}
+function sigBody(rows,a){
+ const c=sgConfig,{n,filter,only}=c;
+ const windows=sigWindows(rows,n),latest=windows.at(-1)?.i===rows.length-1?windows.at(-1):null;
+ const signals=windows.filter(r=>r.kind!=='same'&&(!only||r.steady));
+ const matches=signals.filter(r=>filter==='all'||r.kind===filter).reverse();
+ const pages=Math.max(1,Math.ceil(matches.length/sgLimit));
+ c.p=Math.min(pages-1,Math.max(0,c.p));
+ const list=matches.slice(c.p*sgLimit,(c.p+1)*sgLimit);
+ const selected=list.find(r=>r.i===c.index)||latest;
+ const windowsText=sgWidths.map(v=>`<button type="button" aria-pressed="${n===v}" data-sg="n" data-val="${v}">${v} 日</button>`).join('');
+ const opts=sgViews.map(v=>`<option value="${v}" ${filter===v?'selected':''}>${v==='all'?'全部方向':sgNames[v]}</option>`).join('');
+ const chooser=`<div class="sgChooser"><span aria-live="polite">${sigNum(windows.length)} 个有效窗口 · ${sigNum(matches.length)} 个匹配</span><div><select class="field" data-sg-choice="filter" aria-label="筛选背离方向">${opts}</select><label><input type="checkbox" data-sg-choice="only" ${only?'checked':''}>仅看连续增减持</label></div></div>`;
+ const row=r=>`<button type="button" class="sgHist" data-sg="view" data-val="${r.i}" aria-pressed="${r===selected}" aria-label="查看 ${sigRange(r.start.date,r.end.date)} ${sgNames[r.kind]}，价格 ${pct(r.price,true)}，持仓 ${pct(r.hold,true)}，同向 ${r.count} 日"><span>${sigRange(r.start.date,r.end.date)}</span><span class="${cl(r.price)}">${pct(r.price,true)}</span><span class="${cl(r.hold)}">${pct(r.hold,true)}</span><span>${r.count} / ${n} 日</span></button>`;
+ const records=matches.length?`<div class="sgHist sgLabels"><span>披露日期 · 点击查看</span><span>价格涨跌</span><span>持仓变化</span><span>同向天数</span></div>${list.map(row).join('')}`:'<div class="sgNone">当前筛选下没有匹配的背离窗口。</div>';
+ const pager=pages>1?`<div class="sgNav"><button type="button" data-sg="prev" ${c.p===0?'disabled':''}>上一页</button><span aria-live="polite">${sigNum(c.p+1)} / ${sigNum(pages)}</span><button type="button" data-sg="next" ${c.p===pages-1?'disabled':''}>下一页</button></div>`:'';
+ return `<div class="sgHead"><h2>价格与持仓背离 <small>${a}</small></h2><div class="sgPeriods" role="group" aria-label="披露日窗口">${windowsText}</div></div>
+ ${sigDetail(selected,a,selected===latest,n)}${chooser}${records}${pager}
+ <div class="sgNote">价格和持仓的区间涨跌方向相反即为背离。同向天数指日净变化与当天持仓增减均符合整个窗口持仓方向的天数。<details><summary>计算说明</summary>按 ${n} 个披露日滚动，起点取首个披露日的前一笔。窗口可能重叠。仅看连续增减持时，要求全部 ${n} 日同向。区间内缺少价格、持仓或日变、起始持仓为零，或统计范围改变时不计算。价格取纽约时间 16:00 的现货价。</details></div>`
+}
+function sigChange(box,state){
+ if(!sgInputs)return;
+ saveResearch({n:sgConfig.n,filter:sgConfig.filter,only:sgConfig.only});const sc=box.querySelector('details')?.open;
+ const y=box.getBoundingClientRect().top;
+ box.innerHTML=sigBody(sgInputs.rows,sgInputs.a);
+ if(sc)box.querySelector('details').open=true;
+ const el=box.querySelector(state);
+ if(el&&!el.disabled)el.focus({preventScroll:true});
+ if(y<0&&state.includes('data-sg="view"'))box.scrollIntoView({block:'start'})
+}
+document.addEventListener('click',e=>{
+ const b=e.target.closest('[data-sg]'),box=b?.closest('[data-sg-root]');
+ if(!box||!sgInputs||b.disabled)return;
+ const c=sgConfig,op=b.dataset.sg,v=Number(b.dataset.val);
+ if(op==='n'&&sgWidths.includes(v)){c.n=v;c.p=0;c.index=null}
+ else if(op==='view'){c.index=v}
+ else if(op==='latest'){c.index=null;c.p=0}
+ else if(op==='next'||op==='prev'){c.p+=op==='prev'?-1:1;c.index=null}
+ else return;
+ sigChange(box,op==='latest'?'[data-sg="n"][aria-pressed="true"]':`[data-sg="${op}"]${Number.isInteger(v)?'[data-val="'+v+'"]':''}`)
+});
+document.addEventListener('change',e=>{
+ const elem=e.target,key=elem.dataset?.sgChoice;
+ if(!key)return;
+ const box=elem.closest('[data-sg-root]');if(!box)return;
+ if(key==='filter'&&sgViews.includes(elem.value))sgConfig.filter=elem.value;
+ else if(key==='only')sgConfig.only=elem.checked;
+ else return;
+ sgConfig.index=null;sgConfig.p=0;
+ sigChange(box,`[data-sg-choice="${key}"]`)
+});
+
+
+
+let insight=null,fxPage=0,fxOrder='date',fxDesc=true,fxFilter='all';
+function cleanResearch(input){
+ const s=input||{};
+ return {grain:['day','week','month'].includes(s.grain)?s.grain:'day',n:[3,5,10,20].includes(s.n)?s.n:5,filter:['acc','dist'].includes(s.filter)?s.filter:'all',only:s.only===true}
+}
+function readResearch(){return cleanResearch(page===5?insight?.research:panelPref().research)}
+function saveResearch(changes){
+ const set=cleanResearch({...readResearch(),...changes});
+ if(page===5&&insight){insight.research=set;stateURL()}
+ else if(page===0){panelPref().research=set;persistPanels()}
+}
+const insightRanges=[['7','7 日'],['30','30 日'],['90','90 日'],['ytd','今年'],['all','全部']];
+function insightRead(h=new URLSearchParams()){
+ const s=S(),scope=Object.hasOwn(duoScopes,h.get('scope'))?h.get('scope'):'us';
+ const valid=x=>/^\d{4}-\d\d-\d\d$/.test(x)&&Number.isFinite(+dt(x))&&iso(dt(x))===x;
+ const clamp=x=>[s.start,x,s.end].sort()[1];
+ const to=valid(h.get('to'))?clamp(h.get('to')):current.date||s.end;
+ const span=insightRanges.some(x=>x[0]===h.get('span'))?h.get('span'):'90';
+ const custom=valid(h.get('from'))&&h.get('from')<=to&&!h.has('span');
+ insight={scope,to,from:custom?clamp(h.get('from')):duoStart(span,to,s.start),span:custom?'':span};
+ insight.research=cleanResearch({grain:h.get('map'),n:Number(h.get('window')),filter:h.get('direction'),only:h.get('continuous')==='1'});
+ current=lastOn(to)||latest();fxPage=0;fxFilter='all';fxOrder='date';fxDesc=true
+}
+function insightParams(){
+ const {scope,from,to,span}=insight;
+ const h=new URLSearchParams({page:'5',asset,scope,from,to});
+ if(span)h.set('span',span);
+ const R=cleanResearch(insight.research);
+ if(R.grain!=='day')h.set('map',R.grain);
+ if(R.n!==5)h.set('window',R.n);
+ if(R.filter!=='all')h.set('direction',R.filter);
+ if(R.only)h.set('continuous','1');
+ return h
+}
+function insightRecords(){return flowSlice(asset,insight.scope,insight.from,insight.to)}
+function insightWidget(key){
+ if(!current.date)return '<p class="fallback">这条记录没有日期，无法做区间分析。</p>';
+ const rows=flowSlice(asset,'source',openingDate(),current.date);
+ const body=key==='heat'?heatView: key==='extremes'?extremesView:divergenceView;
+ return `${body(rows,asset)}<div class="fxWidgetFoot"><span>原表汇总 · ${openingDate()} 至 ${current.date}</span><button data-fx-open="${key}">资金分析 ${ico('arrow',14)}</button></div>`
+}
+function insightHeader(){
+ const c=insight;
+ const date=(k,name)=>`<input type="date" class="field" id="fx-${k}" aria-label="${name}" min="${S().start}" max="${S().end}" value="${c[k]}">`;
+ const toggle=a=>`<button class="${a===asset?'on':''}" data-fxi="asset" data-item="${a}" aria-pressed="${a===asset}">${coin(a)} ${a}</button>`;
+ return `<div class="fxHead fxTop"><div class="fxTitle"><h1>资金分析</h1><div class="seg">${toggle('BTC')}${toggle('ETH')}</div></div>
+ <div class="fxActions">${opt('fx-scope',flowScopes(),c.scope,'资金统计范围')}<button type="button" class="btn" data-fxi="duo">${ico('dual',16)}双币对比</button></div></div>
+ <div class="fxHead fxRange"><div class="duoTabs" role="group" aria-label="资金分析时段">${insightRanges.map(([k,n])=>`<button class="${k===c.span?'chosen':''}" data-fxi="range" data-item="${k}" aria-pressed="${k===c.span}">${n}</button>`).join('')}</div>
+ <div class="duoDates">${date('from','资金开始日期')}<span>至</span>${date('to','资金结束日期')}<button data-fxi="latest" class="btn" ${c.to===S().end?'disabled':''}>最新</button></div></div>
+ <div id="fxError" role="alert"></div>${quoteStrip()}`
+}
+function insightMetrics(rows){
+ const s=flowTotals(rows);
+ const cell=(label,count,amount,hint)=>`<div class="fxCell"><span>${label}</span><strong class="fxVal ${cl(count)}">${amount}</strong><small>${hint}</small></div>`;
+ const currency=(n,label,hint)=>cell(label,n,flowUSD(n),hint);
+ const c=insight;
+ const desc=c.scope==='source'?'原表汇总，按各日披露范围统计':c.scope==='us'?'仅统计美国现货 ETF':duoScopes[c.scope][0]+' · '+flowFundName(c.scope,asset);
+ const note=[desc,digits(s.n)+' / '+digits(rows.length)+' 个记录日可估值'];
+ if(rows.some(x=>x.dup))note.push('同日取末列');
+ return `<section class="panel fxKPIs"><div class="fxMetrics">
+ ${cell('累计净变化 ('+asset+')',s.units,delta(s.units),'仅累计有价格和净变化的日期')}
+ ${currency(s.net,'按当日价累计','每日净变化 × 当日价格，再相加')}
+ <div class="fxCell"><span>按最新报价折算</span>${usdValue(s.units,asset,'column')}<small>累计净变化 × 最新可用报价</small></div>
+ ${currency(s.added,'增持日合计',digits(s.plus)+' 个净增持日')}
+ ${currency(s.sold,'减持日合计',digits(s.minus)+' 个净减持日')}
+ </div><div class="fxBottom"><span>${note.join(' · ')}。美元金额为估算值，不代表实际申赎。</span><button data-fxi="about">计算说明 ${ico('info',14)}</button></div></section>`
+}
+function insightTable(){
+ const rows=insightRecords().filter(r=>fxFilter==='all'||(fxFilter==='up'?r.usd>0:fxFilter==='down'?r.usd<0:fxFilter==='flat'?r.usd===0:r.usd==null));
+ rows.sort((a,b)=>sortBy(a,b,fxOrder,fxDesc)||b.date.localeCompare(a.date));
+ const limit=15,last=Math.max(0,Math.ceil(rows.length/limit)-1);
+ fxPage=Math.max(0,Math.min(last,fxPage));
+ const header=(k,name)=>`<th aria-sort="${fxOrder===k?fxDesc?'descending':'ascending':'none'}"><button data-fxi="sort" data-item="${k}">${name}${fxOrder===k?ico(fxDesc?'down':'up',13):''}</button></th>`;
+ const item=r=>`<tr><td><button class="linky" data-fxi="date" data-item="${r.date}" title="查看当日原表汇总">${r.date}${r.dup?' · '+r.col:''}</button></td><td>${num(r.h)}</td><td>${sign(r.d)}</td><td>${usdText(r.price)}</td><td>${flowColored(r.usd)}</td><td>${usdValue(r.d,asset,'column')}</td></tr>`;
+ const step=(v,label,disabled)=>`<button data-fxi="step" data-item="${v}" class="square" aria-label="${label}" ${disabled?'disabled':''}>${ico(v>0?'right':'left',16)}</button>`;
+ return `<div class="fxHead"><div class="fxTitle"><h2>逐日估值</h2><span>${digits(rows.length)} 天</span></div>${opt('fx-filter',[['all','全部记录'],['up','净增持'],['down','净减持'],['flat','持平'],['missing','无法估值']],fxFilter,'逐日估值筛选')}</div>
+ <div class="scroller"><table><thead><tr>${header('date','纽约日期')}${header('h','持仓 ('+asset+')')}${header('d','净变化 ('+asset+')')}${header('price','当日价格 (USDT)')}${header('usd','当日估值 (USD)')}<th>最新报价估值 (USD)</th></tr></thead>
+ <tbody>${rows.slice(fxPage*limit,(fxPage+1)*limit).map(item).join('')||'<tr><td colspan="6">没有匹配的记录</td></tr>'}</tbody></table></div>
+ <div class="fxBottom"><span>点击日期查看当日原表汇总。筛选仅作用于本表。</span><div>${step(-1,'估值上一页',!fxPage)} ${digits(fxPage+1)} / ${digits(last+1)} ${step(1,'估值下一页',fxPage===last)}</div></div>`
+}
+function insightPage(){
+ if(!insight)insightRead();
+ const rows=insightRecords();
+ return `<div class="duo fxPage">${insightHeader()}${!rows.length?'<section class="panel fxEmpty"><h2>所选日期没有记录</h2><button class="btn" data-fxi="range" data-item="all">从最早记录开始</button></section>':
+ `${insightMetrics(rows)}
+ <div class="fxTwin"><section class="panel" id="fx-heat">${heatView(rows,asset)}</section>
+ <section class="panel" id="fx-extremes">${extremesView(rows,asset)}</section></div>
+ <section class="panel" id="fx-diverge">${divergenceView(rows,asset)}</section>
+ <section class="panel fxTable" id="fxTable">${insightTable()}</section>`}</div>`
+}
+function insightUpdate(){
+ fxPage=0;fxFilter='all';current=lastOn(insight.to)||latest();render()
+}
+function insightMore(){
+ modal('资金分析口径',`<div class="copy">${flowMethod()}${marketExplanation()}</div>`)
+}
+function insightRefreshTable(){
+ const el=$('#fxTable');if(!el)return;
+ el.innerHTML=insightTable();el.scrollIntoView({block:'nearest'})
+}
+document.addEventListener('click',event=>{
+ const btn=event.target.closest('[data-fxi],[data-fx-open]');if(!btn||btn.disabled)return;
+ const op=btn.dataset.fxi,v=btn.dataset.item,jump=btn.dataset.fxOpen;
+ if(jump){
+  const c=page===4?{scope:duo.scope,from:duo.from,to:duo.to}:{scope:'source',from:openingDate(),to:current.date};
+  if(jump==='BTC'||jump==='ETH'){asset=jump;fundId=2}
+  const settings=page===0?readResearch():null;clearFilters();insightRead(new URLSearchParams(c));if(settings)insight.research=settings;moveTo(current,5,true);
+  if(['heat','extremes','diverge'].includes(jump))$('#fx-'+jump)?.scrollIntoView({block:'start'});return
+ }
+ if(page!==5)return;
+ const c=insight;
+ switch(op){
+ case 'about':insightMore();return;
+ case 'range':c.span=v;c.from=duoStart(v,c.to,S().start);break;
+ case 'latest':c.to=S().end;if(c.span)c.from=duoStart(c.span,c.to,S().start);break;
+ case 'asset':{
+  if(asset===v)return;
+  const h=insightParams();
+  asset=v;fundId=2;
+  if(c.to<S().start){h.delete('from');h.set('to',S().end);toast(v+' 在原区间没有数据，已切到最新记录。')}
+  insightRead(h);break
+ }
+ case 'duo':{
+  const all=duoSeries(c.scope),first=all[0].date,last=all.at(-1).date;
+  if(c.to<first||c.from>last){toast('这一段没有两种币的共同持仓记录。');return}
+  const h=new URLSearchParams({scope:c.scope,to:c.to>last?last:c.to,from:c.from<first?first:c.from});
+  duoRead(h);moveTo(lastOn(duo.to)||current,4,true);return
+ }
+ case 'date':clearFilters();moveTo(dateSet(v).at(-1),0,true);return;
+ case 'sort':fxDesc=fxOrder===v?!fxDesc:true;fxOrder=v;fxPage=0;insightRefreshTable();return;
+ case 'step':fxPage+=Number(v);insightRefreshTable();return;
+ default:return
+ }
+ insightUpdate()
+});
+document.addEventListener('change',event=>{
+ if(page!==5||!insight)return;
+ const el=event.target;
+ if(el.id==='fx-filter'){fxFilter=el.value;fxPage=0;insightRefreshTable();return}
+ if(el.id==='fx-scope'){insight.scope=el.value;insightUpdate();return}
+ if(el.id!=='fx-from'&&el.id!=='fx-to')return;
+ const a=$('#fx-from'),b=$('#fx-to');
+ if(!a.value||!b.value||!a.validity.valid||!b.validity.valid||a.value>b.value){
+  $('#fxError').textContent='日期超出范围或开始日期晚于结束日期，仍按上次有效区间显示。';return
+ }
+ insight.from=a.value;insight.to=b.value;insight.span='';insightUpdate()
+});
+
 
 period=panelPref().period;
 paintType();

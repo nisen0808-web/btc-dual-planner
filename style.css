@@ -1568,3 +1568,7 @@ dialog.rvModal{width:46rem}
 .countMode:hover{background:var(--hover)}
 .rawOnly{display:block;color:var(--sub);font-size:.73rem}
 #main .counts{flex-wrap:wrap}
+.labPresets.labCounts{margin-top:6px}
+.labCounts button{min-height:32px}
+.labBounds{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 12px;padding:8px 12px;margin:10px 0;border-radius:7px;background:#f0f6fa;color:#315d7b;font-size:.82rem}
+.labBounds .linky{font-size:inherit;min-height:28px}

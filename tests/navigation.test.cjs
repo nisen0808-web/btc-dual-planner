@@ -166,6 +166,9 @@ function intervals(){
   detail();assert.match(location.hash,/toCol=ACJ/);
   initState();assert.equal(cols(false).length,7);assert.equal(cols(false).at(-1),'ACJ');
   open('2025-04-10');pick(7);
+  node('[data-do="rangeLab"]').onclick();assert.equal(page,3);assert.equal(labCfg.fromCol,'ACL');
+  assert.equal(labRun(series(),{...labCfg,custom:null}).stats.net,-8421.898065);
+  open('2025-04-10');pick(7);
   node('#intervalFund').value='2';node('#intervalFund').onchange();detail();
   assert.equal(page,2);assert.equal(fundId,2);assert.equal(cols(true).length,7);
   initState();assert.equal(cols(true)[0],'ACL');
@@ -227,3 +230,67 @@ function ranks(){
 test('区间快捷选取、原列边界及明细分享',()=>run(intervals));
 test('机构口径核对并保留原表差异',()=>run(institutions));
 test('零净变化不进入排行，非零小额保留',()=>run(ranks));
+
+function labBoundaries(){
+ render=()=>stateURL();
+ asset='BTC';page=2;period=3;fundId=4;current=dateSet('2025-04-02')[0];
+ const result=()=>labRun(series(),{...labCfg,custom:null});
+ labOpenChart();
+ assert.equal(page,3);assert.deepEqual(labCfg.ids,[4]);
+ assert.equal(result().stats.net,-133);
+ assert.equal(result().daily.length,61);
+ assert.equal(result().daily.at(-1).col,'ACJ');
+ assert.match(screenURL(),/toCol=ACJ/);
+ const saved=labClean(JSON.parse(JSON.stringify(labCfg)));
+ assert.equal(saved.toCol,'ACJ');
+ initState();assert.equal(current.col,'ACJ');assert.equal(result().stats.net,-133);
+ labSetEdges(labCfg);assert.equal(result().stats.net,1367);
+ stateURL();assert.doesNotMatch(screenURL(),/toCol/);
+ for(const [n,end,net] of [[7,'2025-04-10',-8421.898065],[30,'2025-05-14',54141.743977],[90,'2025-08-12',170575.41862]]){
+  labCfg={...labDefaults(),to:end};labTail(labCfg,n);
+  assert.equal(result().stats.net,net);
+  assert.equal(result().stats.count,n);
+  assert.equal(result().daily[0].col,'ACL');
+  assert.match(labShortcuts(labCfg),new RegExp('data-arg="'+n+'" aria-pressed="true"'));
+  stateURL();assert.match(screenURL(),/fromCol=ACL/);
+  initState();assert.equal(result().stats.net,net);
+  assert.equal(labClean(labCfg).fromCol,'ACL');
+ }
+ labCfg={...saved,ids:[]};labTail(labCfg,7);
+ assert.equal(result().stats.net,-1439.700556);
+ assert.equal(result().daily.at(-1).col,'ACJ');
+ for(const cuts of [{fromCol:'ACL',toCol:'ACJ'},{fromCol:'ZZZ',toCol:'ACZ'}]){
+  labCfg=labClean({asset,from:'2025-04-02',to:'2025-04-02',...cuts});
+  assert.equal(result().daily.length,2);assert.ok(!labCfg.fromCol&&!labCfg.toCol)
+ }
+ asset='ETH';labCfg=labClean({asset,from:'2025-04-02',to:'2025-04-02',toCol:'ACJ'});
+ assert.ok(!labCfg.toCol);
+ labCfg={...labDefaults(),to:'2026-12-16'};labTail(labCfg,7);
+ assert.equal(result().stats.net,-20179.42211681);
+}
+function labMoney(){
+ for(const [a,id,from,to] of [['BTC',3,'2025-07-16','2025-07-18'],['ETH',1,'2025-01-02','2025-01-10']]){
+  asset=a;
+  const opts={from,to,ids:[id],metric:'cumulative'};
+  for(const period of ['day','week','month']){
+   const {points,stats}=labRun(series(),{...opts,period});
+   assert.equal(stats.net,0);assert.equal(stats.mean,0);assert.equal(points.at(-1).y,0);
+   for(const metric of ['avg','sum']){
+    const r=labRun(series(),{...opts,period,metric,window:points.length});
+    assert.equal(r.points.at(-1).y,0)
+   }
+  }
+ }
+ asset='BTC';
+ const custom=[{date:'2025-04-02',v:1e-12,h:1},{date:'2025-04-03',v:2e-12,h:2}];
+ const result=labRun([],{custom,from:'2025-04-02',to:'2025-04-03',fromCol:'ACL',metric:'cumulative'});
+ assert.equal(result.stats.valid,2);assert.equal(result.stats.net,3e-12);
+ assert.equal(result.points.at(-1).y,3e-12);
+ assert.equal(labShortcuts({custom:true}),'');
+ const missing=labRun([],{custom:[...custom,{date:'2025-04-04',h:null,v:null}],metric:'sum',window:2});
+ assert.equal(missing.points.at(-1).y,null);
+ const noDaily=labRun(series(),{from:'2024-01-10',to:'2024-01-10',metric:'cumulative'});
+ assert.equal(noDaily.stats.net,null);assert.equal(noDaily.points[0].y,null)
+}
+test('自定义分析保持图表、记录条数、方案与分享链接的原列范围',()=>run(labBoundaries));
+test('内置基金抵消精确归零，私有小数和缺值保持原样',()=>run(labMoney));

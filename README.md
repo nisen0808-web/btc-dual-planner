@@ -86,6 +86,11 @@ BTC 缺少美国持仓的日期保留已披露地区的持仓及日变，暂停�
 
 打开[在线分析](https://nisen0808-web.github.io/btc-dual-planner/#page=3)，可组合多只基金，按日、周、月查看持仓、累计净变化或滚动均值。
 
+从走势图或「区间统计」点「自定义分析」，会沿用当前基金、起止日期和同日选中的原列。也可以在分析页按最近 7、30、90 条记录选取。保存方案和复制链接会保留原列范围，选择「纳入同日全部记录」或手动改日期后按整天统计。
+
+- [ARKB 截至 2025-04-02 的 ACJ 列](https://nisen0808-web.github.io/btc-dual-planner/#asset=BTC&page=3&from=2025-01-02&to=2025-04-02&toCol=ACJ&funds=4) 共 61 条，累计 −133 BTC。纳入当天另一列 ACL 后增加 1,500 BTC，合计 +1,367 BTC。
+- [FBTC 三条日变相抵](https://nisen0808-web.github.io/btc-dual-planner/#asset=BTC&page=3&funds=3&from=2025-07-16&to=2025-07-18&metric=cumulative) 后为 0。内置数据先按八位小数精度求和，再计算均值。导入的自定义数值沿用原精度。
+
 也可直接粘贴 Excel 里的「日期、数值」两列或「日期、持仓、净变化」三列。导入的自定义数据只在当前页面计算，刷新后清除。
 
 ## 资金分析与机构对比

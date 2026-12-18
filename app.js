@@ -136,6 +136,11 @@ function rangeEdges(first,last){
   last:last?.dup&&last!==dateSet(last.date).at(-1)?last:null
  }
 }
+function readEdges(from,to,fromCol,toCol){
+ const first=fromCol&&dateSet(from).find(r=>r.col===fromCol);
+ const last=toCol&&dateSet(to).find(r=>r.col===toCol);
+ return first&&last&&first.index>last.index?{}:rangeEdges(first,last)
+}
 function inRange(r,from,to,edges){
  if(!from&&!to)return true;
  if(!r.date||(from&&r.date<from)||(to&&r.date>to))return false;
@@ -150,20 +155,21 @@ function analyseRange(){
  const options=[[-1,asset+' 全部基金'],...S().funds.map((f,i)=>[i,f.code+' · '+short(f)+' · '+f.region])];
  modal('区间统计',`<div class="intervalTools">${opt('intervalFund',options,one?fundId:-1,'统计范围')}<div class="intervalDates"><label>开始日期<input type="date" class="field" id="intervalFrom" value="${openingDate()}" min="${S().start}" max="${S().end}"></label><label>结束日期<input type="date" class="field" id="intervalTo" value="${end}" min="${S().start}" max="${S().end}"></label></div>
  <div class="intervalShort">${[[0,'本月'],[7,'近 7 条'],[30,'近 30 条'],[90,'近 90 条'],[-1,'全部']].map(([n,k])=>`<button data-days="${n}">${k}</button>`).join('')}</div></div>
- <div id="intervalData" aria-live="polite"></div><div class="intervalFoot">${button('rangeDetail','查看逐日明细','right','primary')}</div>`,'intervalDialog');
+ <div id="intervalData" aria-live="polite"></div><div class="intervalFoot">${button('rangeLab','自定义分析','explore','soft')}${button('rangeDetail','查看逐日明细','right','primary')}</div>`,'intervalDialog');
  const from=$('#intervalFrom'),to=$('#intervalTo'),which=$('#intervalFund'),detail=$('[data-do="rangeDetail"]');
+ const analyse=$('[data-do="rangeLab"]');
  let dataset=[],edges=rangeEdges(null,current),requested=0;
  const refresh=()=>{
   const a=from.value,b=to.value,id=+which.value;
   dataset=[];
-  const fail=t=>{$('#intervalData').innerHTML=`<div class="emptyRange">${t}</div>`;detail.disabled=true};
+  const fail=t=>{$('#intervalData').innerHTML=`<div class="emptyRange">${t}</div>`;detail.disabled=analyse.disabled=true};
   if(!a||!b||!from.validity.valid||!to.validity.valid||a>b)return fail('请在已有历史内选择起止日期，结束日不能早于开始日。');
   const list=series().filter(r=>inRange(r,a,b,edges));
   if(!list.length)return fail('这个区间没有带日期的记录。');
   dataset=list.map(r=>({r,h:id<0?(r.covered?r.total:null):r.full[id].hold,v:id<0?r.delta:r.full[id].chg}));
   const hs=dataset.filter(x=>x.h!=null),vs=dataset.filter(x=>x.v!=null),pos=vs.filter(x=>x.v>0),neg=vs.filter(x=>x.v<0);
   if(!vs.length&&!hs.length)return fail('所选基金在这段时间没有披露数据。');
-  detail.disabled=false;
+  detail.disabled=analyse.disabled=false;
   const up=pos.sort((x,y)=>y.v-x.v)[0],down=neg.sort((x,y)=>x.v-y.v)[0];
   const amt=flowValue(sumProp(vs,'v')),deltaH=diff(hs.at(-1)?.h,hs[0]?.h);
   const extreme=(t,x)=>`<div class="intervalStat"><small>${t}</small>${x?`<button class="dateLink" data-when="${x.r.index}">${flowValue(x.v)}<small>${x.r.date} ${x.r.dup?'· '+x.r.col:''} ${ico('right',13)}</small></button>`:'<b>—</b>'}</div>`;
@@ -198,7 +204,11 @@ function analyseRange(){
   from.value=first?first.date:n===-1?S().start:[stop.date.slice(0,7)+'-01',S().start].sort().at(-1);
   refresh()
  });
- detail.onclick=()=>{refresh();if(!dataset.length)return;const id=+which.value;clearFilters();hfrom=from.value;hto=to.value;historyEdges=edges;if(id>=0)fundId=id;moveTo(dataset.at(-1).r,id>=0?2:1,true);$('#historybox')?.scrollIntoView({block:'start'})};refresh()
+ analyse.onclick=()=>{
+  refresh();if(analyse.disabled||!dataset.length)return;
+  labOpenRange(from.value,to.value,edges,+which.value,dataset.at(-1).r)
+ };
+ detail.onclick=()=>{refresh();if(detail.disabled||!dataset.length)return;const id=+which.value;clearFilters();hfrom=from.value;hto=to.value;historyEdges=edges;if(id>=0)fundId=id;moveTo(dataset.at(-1).r,id>=0?2:1,true);$('#historybox')?.scrollIntoView({block:'start'})};refresh()
 }
 function chartSummary(){
  if(!current.date)return '';
@@ -306,9 +316,7 @@ function readHistoryFilters(h){
  const validDate=d=>/^\d{4}-\d\d-\d\d$/.test(d)&&d>=S().start&&d<=S().end&&Number.isFinite(+dt(d))&&iso(dt(d))===d;
  if(validDate(h.get('from')))hfrom=h.get('from');
  if(validDate(h.get('to')))hto=h.get('to');
- const first=dateSet(hfrom).find(r=>r.col===h.get('fromCol'));
- const last=dateSet(hto).find(r=>r.col===h.get('toCol'));
- if(!first||!last||first.index<=last.index)historyEdges=rangeEdges(first,last);
+ historyEdges=readEdges(hfrom,hto,h.get('fromCol'),h.get('toCol'));
  const validFilters=['all','inc','dec','flat','checks'];
  if(S().loose.length)validFilters.push('loose');
  if(validFilters.includes(h.get('filter')))filter=h.get('filter');
@@ -678,7 +686,13 @@ document.addEventListener('click',e=>{
    }
    current=lastOn(duo.to)||current
   }
-  if(i===3&&page!==3&&!(labCfg?.custom&&labCfg.asset===asset)){labCfg=labDefaults();labCfg.ids=page===2?[fundId]:[];labResetTable()}clearFilters();moveTo(current,i,true);break;
+  if(i===3&&page!==3&&!(labCfg?.custom&&labCfg.asset===asset)){
+   const scoped=(page===1||page===2)&&hfrom&&hto&&hfrom<=hto&&filter==='all';
+   if(scoped){labOpenRange(hfrom,hto,historyEdges,page===2?fundId:-1,historyEdges.last||lastOn(hto));break}
+   if(page===0||page===2){labOpenChart();break}
+   labCfg=labDefaults();labResetTable()
+  }
+  clearFilters();moveTo(current,i,true);break;
   case 'font':sizePicker();break;
   case 'interval':analyseRange();break;
   case 'share':shareRecord();break;
@@ -1657,8 +1671,12 @@ function labRun(rows,opts={}){
  const {from,to,custom=null,metric='net',period='day'}=opts;
  const ids=[...new Set((opts.ids||[]).map(Number))];
  const width=Number.isInteger(+opts.window)&&+opts.window>0?+opts.window:7;
- // Neumaier summation also handles large offsets with small signed adjustments.
+ // Public data uses eight-decimal units. Keep the original precision and
+ // compensated sums for privately imported values.
+ const published=custom===null;
+ const edges=published?labEdges(opts):{};
  function total(xs){
+  if(published)return sumUnits(xs);
   if(!xs.length)return null;
   let n=0,c=0;
   for(const x of xs){const t=n+x;c+=Math.abs(n)>=Math.abs(x)?n-t+x:x-t+n;n=t}
@@ -1669,7 +1687,7 @@ function labRun(rows,opts={}){
   const vs=ids.map(id=>r.full?.[id]?.[k]);
   return vs.every(Number.isFinite)?total(vs):null
  };
- const daily=(custom??rows).filter(r=>r.date&&(!from||r.date>=from)&&(!to||r.date<=to)).map(r=>({
+ const daily=(custom??rows).filter(r=>r.date&&inRange(r,from,to,edges)).map(r=>({
   date:r.date,col:custom!==null?null:r.col??null,
   h:custom!==null?safe(r.h):ids.length?joined(r,'hold'):r.covered===false?null:safe(r.total),
   v:custom!==null?safe(r.v):ids.length?joined(r,'chg'):safe(r.delta)
@@ -1687,7 +1705,7 @@ function labRun(rows,opts={}){
   net,positive:valid?total(pos)??0:null,negative:valid?total(neg)??0:null,
   up:pos.length,down:neg.length,flat:valid-pos.length-neg.length,
   mean:valid?net/valid:null,median:valid?(sorted[(valid-1)>>1]+sorted[valid>>1])/2:null,
-  first,last,diff:held.length>1?last-first:null,valid,count:daily.length,max,min
+  first,last,diff:held.length>1?(published?(toUnits(last)-toUnits(first))/1e8:last-first):null,valid,count:daily.length,max,min
  };
  // New York date labels are calendar dates. UTC arithmetic avoids host time zone and DST changes.
  function bucket(r,i){
@@ -1709,8 +1727,8 @@ function labRun(rows,opts={}){
   let h=null,hDate=null,hValid=0;
   for(const row of block)if(row.h!==null){h=row.h;hDate=row.date;hValid++}
   if(v!==null){
-   const next=cumulative+v;
-   correction+=Math.abs(cumulative)>=Math.abs(v)?cumulative-next+v:v-next+cumulative;
+   const next=cumulative+(published?toUnits(v):v);
+   if(!published)correction+=Math.abs(cumulative)>=Math.abs(v)?cumulative-next+v:v-next+cumulative;
    cumulative=next
   }
   if(i>0&&g.key!==grouped[i-1].key+1)complete=0;
@@ -1718,7 +1736,7 @@ function labRun(rows,opts={}){
   const p={from:block[0].date,date:tail.date,col:block.length===1?tail.col:null,h,hDate,hValid,v,y:v,count:block.length,valid:values.length};
   points.push(p);
   if(metric==='hold')p.y=h;
-  else if(metric==='cumulative')p.y=v===null?null:cumulative+correction;
+  else if(metric==='cumulative')p.y=v===null?null:published?cumulative/1e8:cumulative+correction;
   else if(metric==='avg'||metric==='sum'){
    p.y=complete<width?null:total(points.slice(-width).map(item=>item.v))/(metric==='avg'?width:1)
   }
@@ -1934,11 +1952,29 @@ function labDefaults(){
  const to=current.date||S().end;
  return {asset,ids:[],from:[S().start,until(to,3)].sort().at(-1),to,metric:'net',period:'day',kind:'bar',window:7,custom:false}
 }
+// Persist only column identifiers, never rows or imported values.
+function labEdges(c){
+ return c.custom?{}:readEdges(c.from,c.to,c.fromCol,c.toCol)
+}
+function labSetEdges(c,edges={}){
+ delete c.fromCol;delete c.toCol;
+ if(c.custom)return;
+ if(edges.first)c.fromCol=edges.first.col;
+ if(edges.last)c.toCol=edges.last.col
+}
+function labTail(c,n){
+ if(c.custom||![7,30,90].includes(n))return;
+ const stop=labEdges(c).last||lastOn(c.to);
+ if(!stop)return;
+ const first=series()[Math.max(0,stop.index-n+1)];
+ c.from=first.date;c.to=stop.date;
+ labSetEdges(c,rangeEdges(first,stop))
+}
 function labClean(o){
  const x=labDefaults();
  if(!o||o.asset!==asset)return x;
  const date=d=>typeof d==='string'&&/^\d{4}-\d\d-\d\d$/.test(d)&&d>=S().start&&d<=S().end&&Number.isFinite(+dt(d))&&iso(dt(d))===d;
- if(date(o.from)&&date(o.to)&&o.from<=o.to){x.from=o.from;x.to=o.to}
+ if(date(o.from)&&date(o.to)&&o.from<=o.to){x.from=o.from;x.to=o.to;labSetEdges(x,labEdges(o))}
  for(const [key,list] of Object.entries({metric:labMetrics,period:labGrains,kind:labShapes}))if(typeof o[key]==='string'&&Object.hasOwn(list,o[key]))x[key]=o[key];
  x.ids=[...new Set((Array.isArray(o.ids)?o.ids:[]).filter(i=>Number.isInteger(i)&&!!S().funds[i]))];
  if(Number.isInteger(+o.window)&&+o.window>=2&&+o.window<=365)x.window=+o.window;
@@ -1947,11 +1983,13 @@ function labClean(o){
 function labLinkParams(h){
  if(page!==3||!labCfg||labCfg.custom)return;
  for(const k of ['from','to','metric','period','kind','window'])h.set(k,labCfg[k]);
+ for(const k of ['fromCol','toCol'])if(labCfg[k])h.set(k,labCfg[k]);
  if(labCfg.ids.length)h.set('funds',labCfg.ids.join(','))
 }
 function labFromParams(h){
  const o=Object.fromEntries(h);o.ids=(h.get('funds')||'').split(',').filter(v=>/^\d{1,3}$/.test(v)).map(Number);
- labCfg=labClean({...o,asset})
+ labCfg=labClean({...o,asset,custom:false});
+ current=labEdges(labCfg).last||lastOn(labCfg.to)||current
 }
 function labInit(){
  if(!labCfg||labCfg.asset!==asset||labCfg.custom&&!labPersonal){labCfg=labDefaults();labResetTable()}
@@ -1980,6 +2018,17 @@ function labHeading(){
 function labTabs(key,choices,val,icons=false){
  return `<div class="labTabs ${icons?'chartKinds':''}">${Object.entries(choices).map(([k,t])=>labBtn(key,icons?'':t,icons?({line:'explore',bar:'bars',area:'area'})[k]:'',val===k?'isOn':'',`aria-pressed="${val===k}" data-arg="${k}" title="${t}" aria-label="${t}"`)).join('')}</div>`
 }
+function labShortcuts(c){
+ if(c.custom)return '';
+ const end=labEdges(c).last||lastOn(c.to);
+ const controls=[7,30,90].map(n=>{
+  const target={...c};labTail(target,n);
+  const enough=end&&end.index>=n-1;
+  const on=enough&&['from','to','fromCol','toCol'].every(k=>c[k]===target[k]);
+  return labBtn('tail','近 '+n+' 条','',on?'isOn':'',`data-arg="${n}" aria-pressed="${!!on}"`)
+ });
+ return '<div class="labPresets labCounts" role="group" aria-label="按记录条数选取">'+controls.join('')+'</div>'
+}
 function labSettings(){
  const c=labCfg,[start,end]=labLimits(),hasHold=!c.custom||labPersonal.rows.some(r=>r.h!=null),hasNet=!c.custom||labPersonal.rows.some(r=>r.v!=null);
  const items=Object.entries(labMetrics).filter(([k])=>k==='hold'?hasHold:hasNet).map(([k,v])=>[k,c.custom?v.replace('净变化','数值'):v]);
@@ -1988,6 +2037,7 @@ function labSettings(){
  return `<button data-lab="filter" class="labMobileFilter" aria-expanded="${labExpand}"><span>${ico('sliders',17)} 分析条件</span><b>${labExpand?'收起':labGrains[c.period]+' · '+labLabel()} ${ico(labExpand?'up':'down',15)}</b></button><div class="between labSettingsTitle"><h2>${ico('sliders',17)} 分析条件</h2>${labBtn('reset','重置','','linky')}</div>
  <div class="labGroup"><div class="between labSourceLabel"><label>数据来源</label>${labBtn('reset','重置','','linky')}</div>${c.custom?`<div class="customStamp"><b>${esc(labPersonal.name)}</b><small>${digits(labPersonal.rows.length)} 条记录 · ${esc(labPersonal.unit)}</small><small>${ico('lock',13)} 本页临时数据</small></div>${labBtn('erase','清除导入数据','remove','linky erase')}`:`${labBtn('funds',(c.ids.length?'已选 '+c.ids.length+' 只基金':asset+' 全部基金')+ico('down',16),'','field labChoose')}${c.ids.length?`<div class="labTags">${picks}</div>`:`<small>可同时选择多只基金，合并统计。</small>`}`}</div>
  <div class="labGroup"><label>统计区间</label><div class="labPresets">${[[1,'1个月'],[3,'3个月'],[12,'1年'],[0,'全部']].map(([n,t])=>labBtn('span',t,'',c.from===(n?[start,until(c.to,n)].sort().at(-1):start)&&(n||c.to===end)?'isOn':'',`data-arg="${n}"`)).join('')}</div>
+ ${labShortcuts(c)}
  ${dtField('from','开始日期')}${dtField('to','结束日期')}<span class="labError" role="alert" id="labDateError"></span></div>
  <div class="labGroup"><label for="labMetric">分析指标</label>${opt('labMetric',items,c.metric,'分析指标')}
  ${['sum','avg'].includes(c.metric)?`<label for="labWindow">滚动窗口 · ${c.period==='day'?'条记录':labGrains[c.period]}</label><input id="labWindow" class="field" type="number" min="2" max="365" step="1" value="${c.window}">`:''}
@@ -2021,15 +2071,18 @@ function labReport(){
  [format('区间'+amount+'合计',s.net,digits(s.valid)+' 条有效记录'),format('平均值',s.mean,'中位数 '+labValue(s.median)),format('单条最大值',s.max?.v,s.max?.date||'未披露'),format('单条最小值',s.min?.v,s.min?.date||'未披露')];
  const tallies=[['正值',s.up,'#0ca786'],['负值',s.down,'#ed5675'],['持平',s.flat,'#98a4bc']];
  const group=c.period==='day'?'按记录统计，同日多条分别计算。':'周一为每周起点。周、月取期内末笔有效持仓，合计只统计有值记录。';
+ const cut=edgeNote(labEdges(c));
  let notes=[group];
  if(c.ids.length>1&&!c.custom)notes.push('组合按列求和，所选基金的该项数据全部披露才计算。');
- if(!c.custom&&c.ids.length===0&&new Set(series().filter(r=>r.date>=c.from&&r.date<=c.to).map(r=>r.regions.join(','))).size>1)notes.push('期间披露地区有变化，首末持仓差可能与日变之和不同。');
+ const bounds=labEdges(c);
+ if(!c.custom&&c.ids.length===0&&new Set(series().filter(r=>inRange(r,c.from,c.to,bounds)).map(r=>r.regions.join(','))).size>1)notes.push('期间披露地区有变化，首末持仓差可能与日变之和不同。');
  if(['avg','sum'].includes(c.metric))notes.push('只计算数据完整的 '+c.window+' 个连续周期。');
  if(c.metric==='cumulative')notes.push('累计从区间起点开始，空值保留断点。');
  if(!points.some(p=>p.y!=null)&&['avg','sum'].includes(c.metric))notes.unshift('本区间没有完整窗口，试试减少窗口期数或扩大日期范围。');
  if(c.custom)notes.push('导入内容仅在本页内使用，刷新后自动清除。');
  const hint=showH?digits(held.length)+' / '+digits(s.count)+' 条有效持仓':digits(s.valid)+' / '+digits(s.count)+' 条有效'+amount;
  $('#labReport').innerHTML=`<section class="panel labCanvas"><div class="between labCap"><div><div class="labOverline">${c.custom?'我的数据':asset+' 现货 ETF'} <i></i> ${hint}</div><h2>${esc(labName())}</h2></div><div class="row">${opt('labDP',[[2,'2 位小数'],[4,'4 位小数'],[6,'6 位小数']],panelPref().dp,'分析小数位')}${labTabs('kind',labShapes,c.kind,true)}</div></div>
+ ${cut?`<div class="labBounds"><span>${esc(cut)}</span>${labBtn('wholeDates','纳入同日全部记录','','linky')}</div>`:''}
  <div class="labKpis">${cards.join('')}</div>
  <div class="between labLegend"><b><i></i>${labLabel()} <small>· ${unit}</small></b><span>${c.from} 至 ${c.to}</span></div><div id="labGraph"></div>
  <div class="labHint">${ico('info',15)}<span>${notes.join('')}</span></div></section>
@@ -2049,6 +2102,10 @@ function labTable(){
 
 
 function labRefresh(full=false){
+ if(!labCfg.custom){
+  current=labEdges(labCfg).last||lastOn(labCfg.to)||current;
+  document.title=asset+' · '+current.date+' | Phyrex 现货 ETF 数据库'
+ }
  labResetTable();if(full){render();return}
  $('#labSettings').innerHTML=labSettings();labReport();stateURL()
 }
@@ -2128,8 +2185,15 @@ function labPickSaved(){
   $('[data-lab="sure"]').onclick=()=>{if(labStore(arr.filter((_,j)=>j!==i)))labPickSaved()}
  })
 }
+function labOpenRange(from,to,edges,id,stop){
+ const opts={...labDefaults(),from,to,ids:id>=0?[id]:[]};
+ labSetEdges(opts,edges);
+ labCfg=labClean(opts);labPersonal=null;labExpand=false;
+ if(id>=0)fundId=id;
+ labResetTable();clearFilters();moveTo(stop||current,3,true)
+}
 function labOpenChart(){
- labPersonal=null;const opts=labDefaults();opts.from=openingDate();opts.ids=page===2?[fundId]:[];labCfg=opts;labResetTable();moveTo(current,3,true)
+ labOpenRange(openingDate(),current.date||S().end,rangeEdges(null,current),page===2?fundId:-1,current)
 }
 document.addEventListener('click',e=>{
  const el=e.target.closest('[data-lab]');if(!el||el.disabled)return;
@@ -2147,7 +2211,14 @@ document.addEventListener('click',e=>{
   case 'reset':if(c.custom){const [from,to]=labLimits(),h=labPersonal.rows.every(r=>r.v==null);labCfg={...labDefaults(),custom:true,from,to,metric:h?'hold':'net',kind:h?'area':'bar'}}else labCfg=labDefaults();break;
   case 'omit':c.ids=c.ids.filter(i=>i!==+arg);break;
   case 'period':case 'kind':c[k]=arg;break;
-  case 'span':{const [from,to]=labLimits();if(!+arg)c.to=to;c.from=+arg?[from,until(c.to,+arg)].sort().at(-1):from;break}
+  case 'tail':if(c.custom)return;labTail(c,+arg);break;
+  case 'wholeDates':labSetEdges(c);break;
+  case 'span':{
+   const [from,to]=labLimits(),last=labEdges(c).last;
+   if(!+arg)c.to=to;
+   c.from=+arg?[from,until(c.to,+arg)].sort().at(-1):from;
+   labSetEdges(c,+arg?{last}:{});break
+  }
   case 'sort':labDesc=arg===labOrder?!labDesc:true;labOrder=arg;labPaging=0;labTable();return;
   case 'prev':case 'next':labPaging+=k==='prev'?-1:1;labTable();$('#labTable').scrollIntoView({block:'nearest'});return;
   default:return
@@ -2163,7 +2234,7 @@ document.addEventListener('change',e=>{
    if(!a.value||!b.value||!a.validity.valid||!b.validity.valid||a.value>b.value){
     $('#labDateError').textContent='日期超出范围或顺序有误。结果暂保留原区间。';return
    }
-   c.from=a.value;c.to=b.value;break}
+   c.from=a.value;c.to=b.value;labSetEdges(c);break}
   case 'labMetric':c.metric=t.value;c.kind=c.metric==='net'?'bar':c.metric==='hold'||c.metric==='cumulative'?'area':'line';break;
   case 'labWindow':if(!t.validity.valid||!t.value){t.value=c.window;toast('请输入 2 到 365 之间的整数。');return}c.window=+t.value;break;
   case 'labDP':panelPref().dp=+t.value;persistPanels();break;

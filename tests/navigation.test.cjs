@@ -373,3 +373,124 @@ function detailLinks(){
  }finally{document.querySelector=original}
 }
 test('明细链接保留筛选、原列、排序与页码，拒绝非法参数及导入数据',()=>run(detailLinks));
+
+
+function pairedAudit(){
+ const load=query=>{
+  location.hash='#page=4&scope=blackrock&'+query;initState();
+  const html=duoPage();stateURL();
+  assert.doesNotMatch(html,/NaN|undefined/);
+  return html
+ };
+ let html=load('span=7&to=2026-12-16&audit=all');
+ assert.equal(duo.from,'2026-12-10');assert.equal(duoData.cash.n,5);
+ assert.match(html,/ETH 是 BTC 的 3\.51 倍/);assert.match(html,/\+\$143,029,212\.32/);
+ html=load('span=paired7&to=2026-12-16&audit=all&ap=999');
+ assert.equal(duo.from,'2026-12-08');assert.equal(duoData.cash.n,7);
+ assert.equal(duo.auditIndex,0);assert.doesNotMatch(screenURL(),/&ap=/);
+ assert.match(html,/BTC 是 ETH 的 1\.10 倍/);assert.match(html,/\+\$237,451,966\.74/);
+ assert.match(screenURL(),/span=paired7/);assert.match(screenURL(),/audit=all/);
+ assert.equal(flowMultiple(duoData.cash.BTC.net,duoData.cash.ETH.net),'BTC 减 · ETH 增');
+ html=load('from=2025-06-18&to=2025-06-23&value=net&audit=missing');
+ const s=duoData.cash;
+ assert.equal(s.days.length,3);assert.equal(s.n,2);
+ assert.equal(s.BTC.shown.net,496225119.77);assert.equal(s.ETH.shown.net,40983883.78);
+ assert.equal(flowTotals(flowSlice('ETH','blackrock',duo.from,duo.to)).shown.net,21249741.41);
+ assert.match(html,/BTC 无记录/);assert.match(html,/−\$19,734,142\.37/);
+ assert.equal(s.days[1].date,'2025-06-20');assert(!auditIncluded(s.days[1],'ETH','sold'));
+ assert.equal(duo.audit,'missing');assert.match(html,/未计入双币对比/);
+ html=load('from=2025-06-20&to=2025-06-20&value=net&audit=missing');
+ assert.match(html,/暂无可比金额/);assert.match(html,/BTC 无记录/);
+ assert.equal(duoData.cash.ETH.shown.net,null);assert.equal(duoData.cash.n,0);
+ html=load('span=paired7&to=2024-07-23&audit=all');
+ assert.match(html,/ETH 缺净变化/);assert.match(html,/可比日不足/);
+ assert.equal(duoData.cash.n,1);assert.equal(duoData.cash.BTC.shown.added,71618059.75);
+ assert.equal(duoData.cash.ETH.shown.added,265045485.36);
+ html=load('from=2026-03-16&to=2026-03-16&audit=all');
+ assert.match(html,/−6,948\.2435/);assert.match(html,/\+14,896/);assert.match(html,/\+7,947\.7565 ETH/);
+ assert.equal(duoData.cash.ETH.shown.added,18525584.58);assert.equal(duoData.cash.ETH.sold,0);
+ html=load('from=2025-04-01&to=2025-04-02&audit=all');
+ assert.equal(duoData.cash.days.length,2);assert.equal(duoData.cash.n,1);assert.match(html,/原表 ACL 列/);
+ html=load('span=90&to=2026-12-16&group=bothUp&p=2&order=asc&value=sold&audit=all&ap=3');
+ const url=screenURL();assert.match(url,/ap=3/);assert.equal(duo.auditIndex,2);
+ assert.equal(load(url.slice(url.indexOf('scope=blackrock&')+'scope=blackrock&'.length)),html);
+ assert.equal(screenURL(),url);
+ load('span=90&to=2026-12-16&value=bad&audit=%3Cimg%3E&ap=1e8');
+ assert.equal(duo.audit,'');assert.doesNotMatch(screenURL(),/audit=|ap=|img/);
+ // A trailing reported zero without a holding cannot supply a missing net change.
+ const full=[{region:'美国',code:'ETHA',hold:3,chg:null},{region:'美国',code:'ETHB',hold:null,chg:0}];
+ assert.equal(scopeAmounts('ETH',{full},'blackrock').d,null);
+ assert.deepEqual(partialNames(full),['ETHA']);
+ full[0].chg=0;assert.equal(scopeAmounts('ETH',{full},'blackrock').d,0);
+ assert.deepEqual(partialNames(full),[]);
+ const incomplete={valid:true,date:'2026-12-16',BTC:{d:2,price:100000,partial:['FBTC']},ETH:{d:3,price:2500,partial:[]}};
+ assert.match(auditBlock({audit:'',preset:'7'},{days:[incomplete],n:1},0),/只合计已披露的产品/);
+ assert.match(auditDay(incomplete,{scope:'us',valuation:'added'},false),/FBTC 缺日变/);
+ full[0].chg=10;full[1].hold=20;full[1].chg=-4;
+ assert.equal(scopeAmounts('ETH',{full},'blackrock').d,6);
+ const sample=flowTotals([{d:6,price:100000},{d:-2,price:100000},{d:0,price:100000}]);
+ assert.deepEqual(sample.shown,{net:400000,added:600000,sold:-200000});
+ assert.equal(sample.n,3);assert.equal(sample.plus,1);assert.equal(sample.minus,1);
+ assert.equal(flowMultiple(sample.added,140000),'BTC 是 ETH 的 4.29 倍');
+ assert.equal(flowMultiple(sample.sold,-200000),'金额相同');
+ const synthetic=[[2,-4],[-1,3],[0,1],[1,-1]].map(([b,e],i)=>({
+  date:'2024-07-'+(22+i),BTC:{h:20,d:b},ETH:{h:i===3?null:30,d:e}
+ }));
+ const b0=marketHistory.BTC,e0=marketHistory.ETH;
+ try{
+  marketHistory.BTC=Object.fromEntries(synthetic.map(r=>[r.date,10]));
+  marketHistory.ETH=Object.fromEntries(synthetic.slice(1).map(r=>[r.date,10]));
+  const q=flowPaired(synthetic);
+  assert.equal(q.n,2);assert.deepEqual(q.BTC.shown,{net:-10,added:0,sold:-10});
+  assert.deepEqual(q.ETH.shown,{net:40,added:40,sold:0});
+  assert.equal(flowMultiple(q.BTC.net,q.ETH.net),'BTC 减 · ETH 增')
+ }finally{marketHistory.BTC=b0;marketHistory.ETH=e0}
+ const missing=pairDay({date:'2000-01-01',BTC:{h:1,d:5},ETH:{h:1,d:6}});
+ assert.equal(missing.valid,false);assert.deepEqual(missing.issues,['BTC 缺价格','ETH 缺价格']);
+}
+function exactCash(){
+ assert.equal(flowUSD(dayShown(1135.7313,111750)),'+$126,917,972.78');
+ assert.equal(flowUSD(dayShown(-130.89,104640.5)),'−$13,696,395.05');
+ assert.equal(dayShown(.00000001,10000),.0001);
+ assert.equal(dayShown(1,null),null);assert.equal(dayShown(1,0),null);
+ assert.equal(flowTotals([{d:.005,price:1},{d:.005,price:1}]).shown.added,.01);
+ assert.equal(flowTotals([{d:.1,price:1},{d:.2,price:1},{d:-.3,price:1}]).net,0);
+ const checks=[['ETH','blackrock','2025-03-26','2025-08-06','added',5928818999.47],
+  ['BTC','fidelity','2025-05-13','2025-05-19','net',77694533.33]];
+ for(const [a,scope,from,to,key,expected] of checks){
+  const rows=flowSlice(a,scope,from,to),matched=pairBook({scope,from,to});
+  assert.equal(matched[a].shown[key],expected);
+  if(key==='net'){
+   assert.equal(flowTotals(rows).shown.net,expected);
+   const m=rvModel(a,scope,rows,{unit:'usd'});assert.equal(m.items[0].display,expected);
+   assert.equal(rvPoints(m,m.items[0],'total').at(-1).y,expected)
+  }
+ }
+ // Independent reference: parse base-10 coin strings and two-place prices.
+ const decimal=(n,k)=>BigInt(Math.abs(n).toFixed(k).replace('.',''))*(n<0?-1n:1n);
+ const show=q=>{
+  const v=q<0n?-q:q;
+  return Number(v<100000000n?String(v)+'e-10':String((v+50000000n)/100000000n)+'e-2')*(q<0n?-1:1)
+ };
+ let count=0;
+ for(const scope of Object.keys(duoScopes)){
+  const rows=duoSeries(scope).filter(r=>r.date<='2026-12-16');
+  const totals=flowPaired(rows),book=pairBook({scope,from:rows[0].date,to:rows.at(-1).date});
+  assert.equal(totals.n,602);assert.equal(book.n,totals.n);
+  for(const a of ['BTC','ETH']){
+   let sold=0n,added=0n;
+   for(const r of rows){
+    if(r.ETH.d==null||r.BTC.d==null)continue;
+    const price=priceAt(a,r.date);assert.ok(price>0);
+    const q=decimal(r[a].d,8)*decimal(price,2);
+    if(q<0n)sold+=q;else added+=q;
+    assert.equal(dayShown(r[a].d,price),show(q),scope+' '+a+' '+r.date);count++
+   }
+   const expected={net:show(added+sold),added:show(added),sold:show(sold)};
+   assert.deepEqual(totals[a].shown,expected);assert.deepEqual(book[a].shown,expected);
+  }
+ }
+ assert.equal(count,10836)
+}
+test('双币金额核对与分享保留可比日、部分披露和各产品净额',()=>run(pairedAudit));
+test('九种范围的 10,836 笔当日估值及区间累计与独立十进制计算一致',()=>run(exactCash));

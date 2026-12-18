@@ -101,6 +101,23 @@ BTC 缺少美国持仓的日期保留已披露地区的持仓及日变，暂停�
 
 也可直接粘贴 Excel 里的「日期、数值」两列或「日期、持仓、净变化」三列。导入的自定义数据只在当前页面计算，刷新后清除。
 
+## 逐日核对双币金额
+
+在「BTC 与 ETH 对比」中打开「核对每日金额」，展开日期可查看原表列、单只基金的净变化和当日折算过程。点击「未计入」查看单边记录或无法配对的原因。「复制核对链接」保留机构、日期、金额口径、筛选和当前组。
+
+「7 自然日」含结束日在内向前数 7 天。「7 个可比日」向前找最近 7 个双方均有持仓、净变化和有效报价的日期，节假日或缺失记录可能使区间更长。两种方式都只合计共同可估值日，不用周末或缺失值补零。没有历史报价的日期不拿现价代替。
+
+以贝莱德为例，BTC 统计 IBIT，ETH 统计 ETHA 和 ETHB。表中仅统计每种币合并后日净变化为正的日期，按纽约时间 16 时价格估值。两个币种的净增持日可以不同。
+
+| 截至 2026-12-16 | 可比日期 | BTC 净增持日估值 | ETH 净增持日估值 |
+| --- | ---: | ---: | ---: |
+| [7 自然日 · 12 月 10 日起](https://nisen0808-web.github.io/btc-dual-planner/#page=4&scope=blackrock&span=7&to=2026-12-16&audit=all) | 5 天 | $40,705,951.39 | $143,029,212.32 |
+| [7 个可比日 · 12 月 8 日起](https://nisen0808-web.github.io/btc-dual-planner/#page=4&scope=blackrock&span=paired7&to=2026-12-16&audit=all) | 7 天 | $237,451,966.74 | $215,063,635.52 |
+
+- [2025-06-20 缺少 BTC 记录](https://nisen0808-web.github.io/btc-dual-planner/#page=4&scope=blackrock&from=2025-06-18&to=2025-06-23&value=net&audit=missing)。双币合计排除当天，单币资金分析仍包含 ETH 的有效披露。
+- [2026-03-16 产品合并](https://nisen0808-web.github.io/btc-dual-planner/#page=4&scope=blackrock&from=2026-03-16&to=2026-03-16&audit=all)。ETHA 减少 6,948.2435 枚，ETHB 增加 14,896 枚，合计净增 7,947.7565 ETH。持仓或日变缺失的产品不补零。有持仓却缺日变时，页面提示该日仅合计已披露的净变化。
+- 币数与价格按十进制定点相乘，逐日累计后再四舍五入显示到美分。低于一美分的非零值保留更多小数位。持仓差、净变化和净增持日合计分别计算。
+
 ## 资金分析与机构对比
 
 [BTC 资金分析](https://nisen0808-web.github.io/btc-dual-planner/#page=5&asset=BTC) · [ETH 资金分析](https://nisen0808-web.github.io/btc-dual-planner/#page=5&asset=ETH) · [贝莱德双币对比](https://nisen0808-web.github.io/btc-dual-planner/#page=4&scope=blackrock&value=net)

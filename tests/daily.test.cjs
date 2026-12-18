@@ -598,3 +598,37 @@ test('12月17日产品合并、缺失持仓及七日比较边界',()=>{
   assert.equal(groups.groups.length,2);
   assert.ok(groups.groups.every(g=>g.net===0&&g.up===0&&g.down===0));
 });
+
+test('机构按每日合并净额统计，持平、缺报和产品切换结束连续计数',()=>{
+ const f=result('BTC','2026-12-17').f;
+ const v=daily.issuers(db.BTC,f,7);
+ assert.equal(v.groups.find(g=>g.parts[0].code==='IBIT').streak.length,5);
+ assert.equal(v.groups.find(g=>g.parts[0].code==='FBTC').streak.length,6);
+ assert.equal(v.groups.find(g=>g.parts[0].code==='GBTC').streak.length,11);
+ assert.deepEqual(daily.offset([{net:-3},{net:1},{net:0},{net:1}]),{up:2,down:3,inc:2,dec:1,percent:200/3});
+ assert.equal(daily.offset([{net:0}]).percent,null);
+ assert.equal(daily.offset([{net:-1}]).percent,null);
+ const eth=result('ETH','2026-12-17').f;
+ const e=daily.issuers(db.ETH,eth,7);
+ assert.equal(e.offset.percent.toFixed(2),'99.44');
+ assert.equal(e.groups[0].streak.length,3);
+ for(const replacement of [[null,null],[1,null],[1,0],[1,-5000000]]){
+  const value=structuredClone(eth);
+  value.sample[1].p[2]=replacement;value.sample[1].p[3]=[1,0];
+  assert.equal(daily.issuers(db.ETH,value).groups[0].streak.length,1);
+ }
+});
+test('异常仅使用所选日和更早的可比样本，持仓相等不算创新高',()=>{
+ const b=result('BTC','2026-12-17').f;
+ assert.ok(daily.highlights(b).includes('总持仓创近 90 日新低'));
+ assert.deepEqual(daily.highlights(result('BTC','2025-04-02','ACJ').f),[]);
+ const rows=Array.from({length:30},(_,i)=>({p:[[8,1]],delta:i===0?5:i<5?-1:2,total:i===0?10:8}));
+ const f={row:rows[0],usable:true,sample:rows};
+ assert.deepEqual(daily.highlights(f),['此前连续 4 日净减持，今日转为净增持','单日净变化绝对值在近 30 日第 1','总持仓创近 30 日新高']);
+ rows[10].total=10;
+ assert.equal(daily.highlights(f).length,2);
+ rows[0].delta=0;
+ assert.deepEqual(daily.highlights(f),['此前连续 4 日净减持，今日净变化为零']);
+ f.sample=rows.slice(0,3);
+ assert.deepEqual(daily.highlights(f),[]);
+});

@@ -154,12 +154,21 @@ function intervals(){
  const html=()=>node('#intervalData').innerHTML;
  const detail=()=>node('[data-do="rangeDetail"]').onclick();
  const cols=one=>historyItems(one).map(d=>d.col).reverse();
+ let exported=[],pictured=[],exportFund=-1;
+ saveCSV=(records,id)=>{exported=records.map(r=>r.col);exportFund=id};
+ saveRangeImage=(records,id)=>{pictured=records.map(d=>d.r.col);exportFund=id};
+ const auditFiles=(want,id=-1)=>{
+  node('[data-do="rangeCSV"]').onclick();
+  assert.deepEqual(exported,want);assert.equal(exportFund,id);
+  node('[data-do="rangePNG"]').onclick();
+  assert.deepEqual(pictured,want);assert.equal(exportFund,id);
+ };
  try{
   asset='BTC';
   for(const [n,end,pattern] of [[7,'2025-04-10',/−8,421\.90/],[30,'2025-05-14',/\+54,141\.74/],[90,'2025-08-12',/\+170,575\.42/]]){
    open(end);pick(n);
    const want=series().slice(current.index-n+1,current.index+1).map(r=>r.col);
-   assert.equal(want[0],'ACL');
+   assert.equal(want[0],'ACL');auditFiles(want);
    assert.ok(html().includes('>'+n+' 条记录 ·'));
    assert.match(html(),pattern);assert.match(html(),/从 ACL 列起/);
    detail();assert.equal(page,1);assert.deepEqual(cols(false),want);
@@ -169,13 +178,15 @@ function intervals(){
   }
   open('2025-04-02','ACJ');assert.match(html(),/截至 ACJ 列/);
   pick(7);assert.match(html(),/−1,439\.70/);assert.match(html(),/截至 ACJ 列/);
+  auditFiles(series().slice(current.index-6,current.index+1).map(r=>r.col));
   detail();assert.match(location.hash,/toCol=ACJ/);
   initState();assert.equal(cols(false).length,7);assert.equal(cols(false).at(-1),'ACJ');
   open('2025-04-10');pick(7);
   node('[data-do="rangeLab"]').onclick();assert.equal(page,3);assert.equal(labCfg.fromCol,'ACL');
   assert.equal(labRun(series(),{...labCfg,custom:null}).stats.net,-8421.898065);
   open('2025-04-10');pick(7);
-  node('#intervalFund').value='2';node('#intervalFund').onchange();detail();
+  node('#intervalFund').value='2';node('#intervalFund').onchange();
+  auditFiles(series().slice(current.index-6,current.index+1).map(r=>r.col),2);detail();
   assert.equal(page,2);assert.equal(fundId,2);assert.equal(cols(true).length,7);
   initState();assert.equal(cols(true)[0],'ACL');
   open('2025-04-10');pick(7);
@@ -726,3 +737,121 @@ function fallbackDates(){
  assert.equal(issuerSpan,1);assert.doesNotMatch(location.hash,/issuers=/);
 }
 test('周末、披露前、无效日期、ETH旧列链接和跨币种双列',()=>run(fallbackDates));
+
+function overviewTools(){
+ render=()=>stateURL();
+ const click=listeners.click.findLast(fn=>fn.toString().includes("case 'peerSpan'"));
+ function act(doName,v){const el={dataset:{do:doName,v},closest:()=>el};click({target:el});return el}
+ location.hash='#asset=BTC&page=0';initState();stateURL();
+ assert.equal(followLatest,true);
+ assert.match(location.hash,/latest=1/);assert.doesNotMatch(location.hash,/date=|col=/);
+ const book=location.hash;
+ changeAsset('ETH');assert.equal(current,latest());assert.equal(followLatest,true);
+ act('pinDay');assert.match(location.hash,/date=/);assert.match(location.hash,/col=/);
+ assert.equal(followLatest,false);
+ act('latest');assert.equal(followLatest,true);
+ location.hash=book;initState();act('pinDay');
+ const pin=location.hash,at=current;
+ const simulated={...at,date:'2099-01-02',index:at.index+1,col:'ZZZ'};
+ S().days.push(simulated);
+ try{
+  location.hash=book;initState();assert.equal(current,simulated);
+  location.hash=pin;initState();assert.equal(current,at);assert.equal(followLatest,false);
+ }finally{S().days.pop()}
+ pickDate(dateSet('2026-12-17')[0]);assert.equal(followLatest,false);
+ act('dayBasis','hold');assert.match(location.hash,/basis=hold/);assert.match(customStats(),/累计日变/);
+ act('dayBasis','sum');assert.doesNotMatch(location.hash,/basis=/);
+ assert.match(act('peerSpan','30').outerHTML,/2026-11-05/);assert.match(location.hash,/peers=30/);
+ initState();assert.equal(peerSpan,30);
+ const focus=dailyFocus(dailyNotes(asset,current).one);
+ assert.match(focus,/90 日新低/);
+ const f=dailyNotes(asset,current).one;
+ const old=issuerView;
+ const g=old(f).single.groups.slice(0,5);
+ try{
+  const mock=(values)=>{issuerView=()=>({selected:{span:1,groups:g.map((a,i)=>({...a,net:values[i]})),net:6,offset:{percent:null}}})};
+  mock([3,2,1,0,0]);assert.doesNotMatch(issuerSummary(f),/其余机构/);
+  mock([3,2,1,.2,-.2]);assert.match(issuerSummary(f),/其余机构合计 0\.00/);
+ }finally{issuerView=old}
+}
+test('总览书签跟随新增记录、手动锁定、切换口径与摘要去零',()=>run(overviewTools));
+
+function peerChecks(){
+ const end='2026-12-17';
+ const blackrock=n=>peerWindow(end,n).pairs.find(p=>p.scope==='blackrock');
+ for(const [n,from] of [[7,'2026-12-09'],[30,'2026-11-05'],[90,'2026-08-12']]){
+  const {dates,pairs}=peerWindow(end,n);
+  assert.equal(dates[0],from);assert.equal(dates.at(-1),end);
+  assert.equal(pairs.length,7);
+  for(const p of pairs){
+   assert.equal(p.n,n);
+   for(const a of ['BTC','ETH']){
+    const codes=duoScopes[p.scope][a==='BTC'?1:2];
+    const value=dates.reduce((total,d)=>total+db[a].lookup.get(d)[0].full.filter(f=>f.region==='美国'&&codes.includes(f.code)).reduce((v,f)=>v+f.chg,0)*priceAt(a,d),0);
+    assert.ok(Math.abs(value-p[a].net)<.0001);
+   }
+  }
+ }
+ const b=blackrock(7);
+ assert.equal(b.BTC.shown.net,-425888533.16);assert.equal(b.ETH.shown.net,202187613.53);
+ assert.equal(peerLabel(b),'减 BTC · 增 ETH');
+ const date='2026-12-15',list=db.ETH.lookup.get(date),ethb=list[0].full.find(x=>x.code==='ETHB'),value=ethb.chg,price=marketHistory.ETH[date];
+ try{
+  ethb.chg=null;
+  assert.equal(blackrock(7).n,6);assert.equal(blackrock(7).ETH,null);
+  ethb.chg=value;marketHistory.ETH[date]=null;
+  assert.equal(blackrock(7).BTC,null);marketHistory.ETH[date]=price;
+  db.ETH.lookup.set(date,[...list,list[0]]);assert.equal(blackrock(7).n,6);
+  db.ETH.lookup.delete(date);assert.equal(blackrock(7).n,6);
+  assert.equal(peerWindow(end,7).dates[0],'2026-12-09');
+ }finally{db.ETH.lookup.set(date,list);ethb.chg=value;marketHistory.ETH[date]=price}
+ assert.ok(peerWindow('2024-04-01',7).pairs.every(p=>!p.BTC));
+}
+test('双币七家美国机构使用相同日期，逐日复算金额，缺价缺产品不回填',()=>run(peerChecks));
+
+function exportChecks(){
+ const drawn=[],marks=[];
+ let height=1220;
+ const bounds=(x,y)=>assert.ok(Number.isFinite(x)&&Number.isFinite(y)&&x>=0&&x<=1600&&y>=0&&y<=height);
+ const ctx={save(){},restore(){},beginPath(){},stroke(){},moveTo:bounds,lineTo:bounds,
+  fillRect(x,y,w,h){bounds(x,y);bounds(x+w,y+h)},
+  fillText(s,x,y,w){bounds(x,y);assert.ok(w>0);assert.doesNotMatch(s,/undefined|NaN|Infinity/);drawn.push(s);if(s==='@PhyrexNi')marks.push([x,y,this.globalAlpha])}};
+ for(asset of ['BTC','ETH']){
+  current=dateSet('2026-12-17')[0];page=0;issuerSpan=7;holdBasis=false;
+  drawn.length=0;marks.length=0;height=1220;
+  const note=dailyNotes(asset,current).one;
+  drawDailyImage(ctx,note);
+  assert.ok(drawn.includes(asset+' 现货 ETF 日报'));
+  assert.ok(marks.some(([x,y,opacity])=>x===800&&y>500&&y<700&&opacity<.08));
+  assert.ok(drawn.includes(asset==='BTC'?'−2,137.53':'+23,691.52'));
+  for(const fund of current.funds)assert.ok(drawn.includes(fund.code));
+  if(asset==='BTC'){
+   const i=drawn.indexOf('DEFI');
+   assert.deepEqual(drawn.slice(i+1,i+4),['—','—','—']);
+   assert.ok(drawn.includes('−35,322.21'));assert.ok(drawn.includes('持仓差 −35,323.36'));
+   drawn.length=0;holdBasis=true;drawDailyImage(ctx,note);
+   assert.ok(drawn.includes('−35,323.36'));assert.ok(drawn.includes('累计日变 −35,322.21'));
+  }else assert.ok(drawn.some(x=>x.includes('99.44%')));
+  height=1080;
+  for(const n of [1,7,90,series().length]){
+   const data=series().slice(0,n).map(r=>({r,h:r.covered?r.total:null,v:r.delta}));
+   drawRangeImage(ctx,data,-1);
+  }
+  const id=2;
+  drawRangeImage(ctx,series().slice(-30).map(r=>({r,h:r.full[id].hold,v:r.full[id].chg})),id);
+  clearFilters();page=1;pageNo=1;filter='dec';historyDesc=false;
+  const rows=historyItems(false),content=csvText(rows);
+  assert.ok(rows.length>20);assert.ok(rows.every(r=>r.delta<0));
+  assert.equal(content.charCodeAt(0),0xfeff);
+  assert.equal(content.split('\r\n').length,rows.length+2);
+  assert.ok(content.split('\r\n')[1].startsWith('"'+rows[0].date+'","'+rows[0].col+'"'));
+  const csv=csvText([current],id);
+  assert.ok(csv.includes(current.full[id].code));assert.ok(csv.includes(String(current.full[id].chg)));
+ }
+ assert.equal(csvCell(0),'0');assert.equal(csvCell(100),'100');assert.equal(csvCell(null),'');
+ assert.equal(csvCell(.00000001),'0.00000001');assert.equal(csvCell('=a"b'),'"\'=a""b"');
+ asset='BTC';const twin=dateSet('2025-04-02');
+ assert.ok(csvText(twin).includes('"ACJ"'));assert.ok(csvText(twin).includes('"ACL"'));
+ height=1220;for(current of [twin[0],series()[0],dateSet('2024-05-27')[0]])drawDailyImage(ctx,dailyNotes(asset,current).one);
+}
+test('日报与区间图核对水印、数值、边界和缺值，CSV 保留筛选顺序及精度',()=>run(exportChecks));

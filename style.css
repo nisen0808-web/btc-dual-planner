@@ -1943,3 +1943,95 @@ dialog.orgDialog{width:34rem;max-width:calc(100vw - 20px)}
  .orgItem summary,.orgItem button{grid-template-columns:minmax(0,1fr) minmax(0,40%) 12px;gap:4px}
  .orgItem b{text-align:right}
 }
+
+/* Overview reading order, print actions and the shared-date comparison. */
+.dailyMeta .watchMode,.watchMode{display:flex;align-items:center;flex-wrap:wrap;gap:6px}
+.dailyMeta .watchMode span{font-size:.78rem;color:#4b6479}
+.watchMode .btn.btn{color:#205b86;text-decoration:underline;text-underline-offset:3px}
+.dailyButtons [data-do=reportPNG].btn{background:#20577b;color:white}
+.dailyButtons [data-do=reportPNG]:hover{background:#173e59}
+.todayFocus{display:flex;gap:4px 10px;flex-wrap:wrap;margin:8px 0 6px}
+.todayFocus span{padding:4px 9px;border-radius:5px;background:#edf5fc;color:#225778;font-size:.84rem;line-height:1.5;font-weight:600}
+.longNote>summary,.peerCompare>summary{cursor:pointer;color:var(--main);font-weight:600}
+.longNote>summary{font-size:.84rem;padding:10px 0}
+.longNote[open]{padding-bottom:8px}
+.orgLine>span small{display:block;font-size:.73rem;font-weight:500;line-height:1.5}
+.orgLine{min-height:45px}
+.orgOffset{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:2px 8px;margin-top:7px;padding:9px 0 5px;border-top:1px solid #dfe8ef;font-size:.79rem;line-height:1.55;color:var(--sub)}
+.orgOffset strong{color:var(--main);font-size:.83rem;font-weight:600}
+.orgPanel .orgLine b,.peerRow b{font-variant-numeric:tabular-nums;white-space:nowrap}
+.orgPanel .orgLine{grid-template-columns:minmax(0,1fr) minmax(16%,1.15fr) max-content}
+.orgPanel .orgLine b{min-width:6.6em;text-align:right}
+.basisControls,.peerTools{display:flex;align-items:center;gap:7px 14px;flex-wrap:wrap}
+.basisControls{margin:14px 0 8px;font-size:.86rem;color:var(--main)}
+.basisControls small,.peerTools small,.peerRow small,.peerCompare p{font-size:.78rem;color:var(--sub);line-height:1.55}
+.basisControls .seg button,.peerTools .seg button{font-size:.8rem;min-height:32px}
+.peerCompare{margin:12px 0}
+.peerCompare>summary{padding:2px 0;line-height:1.6;font-size:1rem}
+.peerCompare>summary span{display:inline-block;margin-left:20px;font-size:.84rem;font-weight:500}
+.peerTools{margin:15px 0 9px;justify-content:space-between}
+.peerRow{display:grid;grid-template-columns:minmax(0,1.2fr) repeat(2,minmax(0,1fr)) minmax(0,1.25fr);align-items:center;text-align:right;gap:14px;padding:10px 6px;border-bottom:1px solid var(--border);font-size:.88rem}
+.peerRow>span:first-child,.peerRow>span:last-child{text-align:left}
+.peerRow>span:last-child{padding-left:9%}
+.peerHeader{background:#f4f7fa;font-size:.8rem;color:var(--sub)}
+.peerRow strong,.peerRow b{font-weight:600}
+.peerDirection{color:var(--main);font-weight:550}
+.peerRow small{display:block;font-weight:400;overflow-wrap:anywhere}
+.peerCompare p{margin:12px 6px 0;max-width:96em}
+.intervalDialog .intervalFoot{gap:8px;flex-wrap:wrap}
+@media(max-width:900px){
+ .peerRow{grid-template-columns:1fr 1fr;gap:4px 12px;padding:12px 2px}
+ .peerRow:not(.peerHeader)>span{grid-column:1/-1;display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:3px}
+ .peerRow>span:last-child{padding-left:0}
+ .peerRow b{text-align:left;font-size:clamp(.79rem,2.8vw,.91rem)}
+ .peerRow b:before{display:block;font-size:.73rem;color:var(--sub);margin:6px 0 2px;font-weight:500}
+ .peerRow b:nth-child(2):before{content:"BTC 净变化"}
+ .peerRow b:nth-child(3):before{content:"ETH 净变化"}
+ .peerHeader{display:none}
+ .peerCompare>summary span{display:block;margin-left:18px}
+ .peerDirection{font-size:.8rem;margin-top:5px}
+ .peerTools .seg button,.basisControls .seg button,.watchMode .btn,.intervalFoot .btn,.histFilters .btn{min-height:40px}
+ .peerCompare>summary,.longNote>summary{min-height:43px}
+}
+@media(max-width:660px){
+ .dailyCard{display:flex;flex-direction:column}
+ .dailyCard .dailyMeta,.dailyCard .dailyMeta>div{gap:3px 9px}
+ .dailyCard .dailyMeta{display:contents}
+ .dailyCard .dailyMeta>div:first-child{order:0}
+ .dailyCard .briefGrid{order:1;gap:9px}
+ .dailyCard .dailyButtons,.dailyCard .dailyButtons:not(:has([data-do=copyDigest])){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:9px 0 0;order:2}
+ .dailyCard .dailyButtons:not(:has([data-do=copyDigest])) .btn{padding:5px}
+ .dailyCard .dailyButtons:has(>button:nth-child(3):last-child)>button:first-child{grid-column:1/-1}
+ .dailyCard .briefAudit{order:3}
+ .dailyMeta .watchMode{justify-content:space-between;width:100%;border-bottom:1px solid var(--border);margin:0 0 7px}
+ .watchMode .btn.btn{padding:0 5px}
+ .basisControls{gap:5px 7px;justify-content:space-between}
+ .basisControls small{font-size:.75rem}
+ .intervalDialog .intervalFoot{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+ .orgPanel .orgLine{gap:6px}
+ .orgPanel .orgLine>span{overflow-wrap:anywhere}
+ .dailyCard .orgPanel .orgLine b{font-size:min(.84rem,3.55vw)}
+ .layoutBar .viewTools button[data-do=interval]{min-height:40px;font-weight:650}
+}
+@media(max-width:380px){
+ .peerRow b{font-size:min(.77rem,3.45vw)}
+ .orgPanel .orgLine{grid-template-columns:minmax(0,1fr) 16% max-content}
+}
+
+.quickBalances{display:grid;grid-template-columns:1.15fr 1fr 1fr;gap:8px 12px;margin:12px 0 10px;padding:11px 0 12px;border-block:1px solid var(--border)}
+.quickBalances>span{display:flex;flex-direction:column;gap:4px;color:#53667b;font-size:.8rem}
+.quickBalances b{color:var(--ink);font-size:clamp(.94rem,1.45vw,1.23rem);font-weight:650;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.quickBalances .up{color:#00765b}
+.quickBalances .down{color:#bc3049}
+@media(max-width:660px){
+ .quickBalances{gap:5px;margin:9px 0}
+ .quickBalances>span{font-size:.74rem}
+ .quickBalances b{font-size:min(3.55vw,.96rem);letter-spacing:-.02em}
+ .briefGrid .briefLead{min-width:0}
+ .dailyCard .dailyMeta>div:first-child{flex-wrap:wrap;min-width:0}
+}
+@media(max-width:390px){
+ .quickBalances{grid-template-columns:1fr 1fr;gap:9px}
+ .quickBalances>span:first-child{grid-column:1/-1;flex-direction:row;align-items:baseline;justify-content:space-between}
+ .quickBalances b{font-size:.91rem}
+}

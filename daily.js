@@ -255,8 +255,8 @@
       f.priorNet=total(trailing.slice(f.run,f.run+f.prior));
       if(f.prior) f.priorFrom=trailing[f.run+f.prior-1].date;
     }
+    if(lookback) f.sample=trailing.slice(0,lookback);
     if(trailing.length>=7){
-      if(lookback) f.sample=trailing.slice(0,lookback);
       f.window=trailing.slice(0,7).reverse();
       f.net=total(f.window);
       f.dayCheck=inspectDays(f.window);
@@ -523,6 +523,55 @@
 
   // Use the same set of disclosed products on every date. An unavailable
   // balance paired with a zero in the source is not a reported holding.
+  // Read backwards only through comparable rows with the same active products.
+  function streak(sheet,f,name,region,parts){
+    const ids=sheet.funds.flatMap((p,i)=>p.name===name&&p.region===region?[i]:[]);
+    const active=new Set(parts.map(p=>p.id));
+    const rows=f.sample?.length?f.sample:f.window?.length?[...f.window].reverse():[f.row];
+    let length=0,sign=0,sum=0;
+    for(const r of rows){
+      if(ids.some(i=>active.has(i)!==finite(r.p[i][0]) || (active.has(i)&&!finite(r.p[i][1]))))break;
+      const n=parts.reduce((t,p)=>t+units(r.p[p.id][1]),0);
+      if(!n || (length && sign!==Math.sign(n)))break;
+      sign=Math.sign(n);length++;sum+=n;
+    }
+    return {length,net:value(sum),limited:length>0 && length===rows.length};
+  }
+
+  // Compare opposing *net* positions after merging products, in the original units.
+  function offset(groups){
+    let up=0,down=0,inc=0,dec=0;
+    for(const g of groups){
+      const n=units(g.net);
+      if(n>0){up+=n;inc++}
+      if(n<0){down-=n;dec++}
+    }
+    return {up:value(up),down:value(down),inc,dec,
+      percent:up&&down?100*Math.min(up,down)/Math.max(up,down):null};
+  }
+
+  function highlights(f){
+    if(!f?.usable || !f.sample?.length)return [];
+    const series=f.sample, today=f.row, d=today.delta, out=[];
+    const before=series.slice(1), prior=Math.sign(before[0]?.delta);
+    if(prior && prior!==Math.sign(d)){
+      let n=0;
+      for(const r of before){if(Math.sign(r.delta)!==prior)break;n++}
+      if(n>=3)out.push('此前连续 '+n+' 日净'+side(prior)+'，今日'+(d?'转为净'+side(d):'净变化为零'));
+    }
+    const span=series.length>=90?90:series.length>=30?30:0;
+    if(span){
+      const sample=series.slice(0,span), old=sample.slice(1);
+      const rank=1+old.filter(r=>Math.abs(r.delta)>Math.abs(d)).length;
+      const tied=old.some(r=>Math.abs(r.delta)===Math.abs(d));
+      if(d && rank<=3)out.push('单日净变化绝对值在近 '+span+' 日'+(tied?'并列':'')+'第 '+rank);
+      const same=old.every(r=>r.p.every(([h],i)=>finite(h)===finite(today.p[i][0])));
+      if(same && old.every(r=>today.total>r.total))out.push('总持仓创近 '+span+' 日新高');
+      if(same && old.every(r=>today.total<r.total))out.push('总持仓创近 '+span+' 日新低');
+    }
+    return out;
+  }
+
   function issuers(sheet,f,span=1){
     if(!f?.usable || (span!==1 && span!==7))return null;
     const rows=span===1 ? [f.row] : f.window;
@@ -551,13 +600,13 @@
     const net=total(rows);
     const ranked=groups.map(({name,region,parts,daily})=>{
       const amount=daily.reduce((a,b)=>a+b,0);
-      return {name,region,parts,net:value(amount),rest:value(units(net)-amount),
+      return {name,region,parts,streak:streak(sheet,f,name,region,parts),net:value(amount),rest:value(units(net)-amount),
         up:daily.filter(n=>n>0).length,down:daily.filter(n=>n<0).length};
     }).sort((a,b)=>Math.abs(b.net)-Math.abs(a.net)||a.parts[0].id-b.parts[0].id);
     const residual=units(net)-ranked.reduce((n,g)=>n+units(g.net),0);
     if(residual && (Math.abs(net)<.01 || num(value(units(net)-residual))!==num(net)))return null;
-    return {span,from:rows[0].date,to:f.row.date,net,counted,groups:ranked};
+    return {span,from:rows[0].date,to:f.row.date,net,counted,groups:ranked,offset:offset(ranked)};
   }
 
-  return {issuers,facts,report,selectProducts,trialNext,benchmark,dayRank};
+  return {issuers,highlights,offset,facts,report,selectProducts,trialNext,benchmark,dayRank};
 });

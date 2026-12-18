@@ -530,3 +530,71 @@ test('12月17日两只产品与其余产品的每日方向和期间净值',()=>{
   assert.match(eth.title,/六天净增持.*六天净减持/);
   for(const n of [btc,eth])assert.doesNotMatch(n.text,/不再计入|刚移出/);
 });
+
+test('机构按地区和名称归并，核对两币所有可用日期的产品净值、方向和其余机构',()=>{
+  for(const asset of ['BTC','ETH']){
+    const s=db[asset];
+    for(const [i,row] of s.days.entries()){
+      const f=daily.facts(asset,s,i);
+      for(const days of [1,7]){
+        const model=daily.issuers(s,f,days);
+        if(!f.usable || days===7 && f.window.length!==7){
+          assert.equal(model,null);continue;
+        }
+        const sample=s.days.slice(i+1-days,i+1);
+        const ids=s.funds.flatMap((p,j)=>sample.every(d=>Number.isFinite(d.p[j][0]))?[j]:[]);
+        if(sample.some(r=>r.p.filter(p=>Number.isFinite(p[0])).length!==ids.length)){
+          assert.equal(model,null);continue;
+        }
+        if(!model){
+          const gap=sum(sample)-sample.reduce((n,r)=>n+ids.reduce((v,j)=>v+ticks(r.p[j][1]),0),0);
+          assert.notEqual(gap,0);continue;
+        }
+        assert.equal(model.to,row.date);assert.equal(model.from,sample[0].date);
+        assert.equal(ticks(model.net),sum(sample));
+        assert.equal(model.counted,ids.length);
+        const seen=[];
+        let prev=Infinity;
+        for(const g of model.groups){
+          assert.ok(Math.abs(g.net)<=prev);prev=Math.abs(g.net);
+          for(const p of g.parts){
+            seen.push(p.id);
+            assert.equal(g.name,s.funds[p.id].name);
+            assert.equal(g.region,s.funds[p.id].region);
+            assert.equal(ticks(p.net),sample.reduce((n,r)=>n+ticks(r.p[p.id][1]),0));
+          }
+          const byDay=sample.map(r=>g.parts.reduce((n,p)=>n+ticks(r.p[p.id][1]),0));
+          assert.equal(g.up,byDay.filter(n=>n>0).length);
+          assert.equal(g.down,byDay.filter(n=>n<0).length);
+          assert.equal(ticks(g.net),byDay.reduce((n,v)=>n+v,0));
+          assert.equal(ticks(g.net)+ticks(g.rest),ticks(model.net));
+        }
+        assert.deepEqual(seen.sort((a,b)=>a-b),ids);
+      }
+    }
+  }
+});
+test('12月17日产品合并、缺失持仓及七日比较边界',()=>{
+  const f=result('ETH','2026-12-17').f;
+  const e=daily.issuers(db.ETH,f,7),day=daily.issuers(db.ETH,f,1);
+  assert.equal(e.counted,13);assert.equal(e.groups.length,11);
+  assert.deepEqual(e.groups[0].parts.map(p=>p.code),['ETHA','ETHB']);
+  assert.equal(e.groups[0].net,137978.4702);
+  assert.deepEqual([e.groups[0].up,e.groups[0].down],[6,1]);
+  assert.equal(day.groups[0].net,32577.9454);
+  assert.equal(day.groups[1].net,-8817.1349);
+  const b=daily.issuers(db.BTC,result('BTC','2026-12-17').f);
+  assert.equal(b.counted,12);
+  assert.equal(b.groups[0].net,-792.01);
+  assert.ok(!b.groups.flatMap(g=>g.parts).some(p=>p.code==='DEFI'));
+  const changed=structuredClone(f);
+  changed.window[0].p[5]=[null,0];
+  assert.equal(daily.issuers(db.ETH,changed,7),null);
+  for(const d of ['2024-05-27','2025-04-02','2024-01-10']){
+    assert.equal(daily.issuers(db.BTC,result('BTC',d).f),null);
+  }
+  const flat={row:{p:[[10,0],[5,0]],date:'2026-12-17',delta:0},usable:true};
+  const groups=daily.issuers({funds:[{name:'A',region:'美国'},{name:'A',region:'香港'}]},flat);
+  assert.equal(groups.groups.length,2);
+  assert.ok(groups.groups.every(g=>g.net===0&&g.up===0&&g.down===0));
+});

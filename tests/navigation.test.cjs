@@ -545,7 +545,8 @@ test('日报按钮实际调用复制，权限受限时保留完整可选正文',
   const task=require('node:vm').runInThisContext('(function(fallback,rejectNow){return '+js.replace(/^\(\(\)=>/,'(async()=>')+
    "\nasset='BTC';current=dateSet('2026-12-16')[0];toast=()=>{};modal=(title,html)=>fallback.push(html);"+
    "await copyDaily(false);await copyDaily(true);asset='ETH';current=dateSet('2026-12-16')[0];await copyDaily(true);"+
-   "await copyDaily(false);rejectNow();await copyDaily(true);current=dateSet('2025-06-20')[0];await copyDaily(true);})();})");
+   "await copyDaily(false);rejectNow();await copyDaily(true);current=dateSet('2025-06-20')[0];await copyDaily(true);"+
+   "current=dateSet('2026-12-17')[0];issuerSpan=7;await copyDaily(false,true);})();})");
   await task(fallback,()=>{reject=true});
   assert.equal(attempts.length,4);
   assert.equal(attempts[1],attempts[2]);
@@ -553,7 +554,10 @@ test('日报按钮实际调用复制，权限受限时保留完整可选正文',
   assert.match(attempts[0],/5,911.94/);assert.match(attempts[3],/97.53%/);
   assert.match(attempts[0],/72.58%/);assert.match(attempts[3],/92.93%/);
   assert.doesNotMatch(attempts[1],/IBIT|ETHA|外合计/);
-  assert.equal(fallback.length,1);assert.ok(selected);
+  assert.equal(fallback.length,2);assert.ok(selected);
+  assert.match(fallback[1],/近七个交易日机构净变化/);
+  assert.match(fallback[1],/137,978.47/);
+  assert.doesNotMatch(fallback[1],/不再计入|逐日剔除/);
   assert.ok(fallback[0].includes(attempts[1]));
  }finally{
   document.querySelector=orig;
@@ -669,3 +673,56 @@ function reportRanks(){
  current=dateSet('2025-07-01')[0];assert.doesNotMatch(dailyCard(),/rankCheck/);
 }
 test('排名切换只改变核对表，逐日按钮和双币复制保留原日期口径',()=>run(reportRanks));
+
+function orgQuickCheck(){
+ location.hash='#asset=ETH&date=2026-12-17&col=I';initState();
+ const one=dailyNotes(asset,current).one;
+ assert.match(dailyCard(),/机构净变化/);
+ assert.match(issuerPanel(one),/32,577.95/);
+ assert.match(issuerSummary(one),/ETHA \+ ETHB/);
+ assert.doesNotMatch(issuerSummary(one),/刚移出|不再计入|剔除|undefined|NaN/);
+ const root={outerHTML:''};
+ const click=listeners.click.findLast(fn=>fn.toString().includes("case 'issuerSpan'"));
+ const el={dataset:{do:'issuerSpan',v:'7'},closest:s=>s==='[data-do]'?el:root};
+ click({target:el});
+ assert.equal(issuerSpan,7);
+ assert.match(location.hash,/issuers=7/);
+ assert.match(root.outerHTML,/137,978\.47/);assert.match(root.outerHTML,/81,676\.90/);
+ assert.match(issuerSummary(one),/近七个交易日机构/);
+ initState();assert.equal(issuerSpan,7);
+ assert.match(dailyCard(),/2026-12-09 至 2026-12-17/);
+ let title='',body='';modal=(t,b)=>{title=t;body=b};issuerList();
+ assert.equal(title,'ETH 机构净变化');
+ assert.equal((body.match(/class="orgItem"/g)||[]).length,11);
+ assert.match(body,/137,206\.53/);assert.match(body,/ETHB/);
+ assert.match(body,/增 6 天 · 减 1 天/);
+ el.dataset.v='1';click({target:el});assert.doesNotMatch(location.hash,/issuers=/);
+ assert.match(root.outerHTML,/32,577.95/);
+ asset='BTC';current=dateSet('2024-05-27')[0];assert.doesNotMatch(dailyCard(),/issuerSpan|copyDigest/);
+ current=dateSet('2025-06-23')[0];assert.match(dailyCard(),/七日明细不足/);
+ assert.match(issuerSummary(dailyNotes(asset,current).one),/AHP/);
+ current=dateSet('2025-04-02')[0];
+ assert.doesNotMatch(dailyCard(),/issuerSpan|copyDigest|copyBriefs/);
+}
+test('切换机构周期、保留分享状态、展开机构明细及核对摘要',()=>run(orgQuickCheck));
+
+function fallbackDates(){
+ const go=hash=>{location.hash=hash;initState()};
+ go('#asset=BTC&date=2026-12-12&page=0');
+ assert.equal(current.date,'2026-12-11');assert.match(dateMessage(),/2026-12-12.*2026-12-11/);
+ go('#asset=ETH&date=2024-01-01');
+ assert.equal(current.date,S().start);assert.match(dateMessage(),/2024-01-01/);
+ go('#asset=ETH&date=2026-02-31');
+ assert.equal(current,latest());assert.match(dateMessage(),/有效的记录日期/);
+ go('#asset=ETH&date=2026-12-16&col=I');
+ assert.equal(current.date,'2026-12-16');assert.equal(dateMessage(),'');
+ go('#asset=BTC&date=2025-04-02&col=ACJ');assert.equal(current.col,'ACJ');
+ go('#asset=ETH&date=2025-04-02');
+ const prompts=[];modal=(t,html)=>prompts.push(html);render=()=>{};
+ changeAsset('BTC');assert.equal(prompts.length,1);
+ assert.match(prompts[0],/ACJ/);assert.match(prompts[0],/ACL/);
+ pickDate(dateSet('2025-04-02')[0]);assert.equal(current.col,'ACJ');
+ go('#asset=BTC&date=2025-06-23&issuers=7');stateURL();
+ assert.equal(issuerSpan,1);assert.doesNotMatch(location.hash,/issuers=/);
+}
+test('周末、披露前、无效日期、ETH旧列链接和跨币种双列',()=>run(fallbackDates));

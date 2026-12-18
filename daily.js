@@ -521,5 +521,43 @@
     return {f,header,title,paragraphs,ranking,rankLine,omissionLine,comparisonLine,productLine,text};
   }
 
-  return {facts,report,selectProducts,trialNext,benchmark,dayRank};
+  // Use the same set of disclosed products on every date. An unavailable
+  // balance paired with a zero in the source is not a reported holding.
+  function issuers(sheet,f,span=1){
+    if(!f?.usable || (span!==1 && span!==7))return null;
+    const rows=span===1 ? [f.row] : f.window;
+    if(rows.length!==span)return null;
+    const buckets=new Map();
+    let counted=0;
+    for(let i=0;i<sheet.funds.length;i++){
+      const fund=sheet.funds[i], cells=rows.map(r=>r.p[i]);
+      if(cells.every(([h,d])=>h==null && (d==null || d===0)))continue;
+      if(cells.some(([h,d])=>!finite(h)||!finite(d)))return null;
+      const key=JSON.stringify([fund.region,fund.name]);
+      if(!buckets.has(key))buckets.set(key,{name:fund.name,region:fund.region,parts:[],daily:Array(span).fill(0)});
+      const g=buckets.get(key);
+      let change=0;
+      cells.forEach(([,d],j)=>{change+=units(d);g.daily[j]+=units(d)});
+      g.parts.push({id:i,code:fund.code,net:value(change)});
+      counted++;
+    }
+    if(!buckets.size)return null;
+    const groups=Array.from(buckets.values());
+    for(let j=0;j<span;j++){
+      const reported=rows[j].delta;
+      const raw=groups.reduce((n,g)=>n+g.daily[j],0);
+      if(!finite(reported)||Math.abs(raw-units(reported))>=100)return null;
+    }
+    const net=total(rows);
+    const ranked=groups.map(({name,region,parts,daily})=>{
+      const amount=daily.reduce((a,b)=>a+b,0);
+      return {name,region,parts,net:value(amount),rest:value(units(net)-amount),
+        up:daily.filter(n=>n>0).length,down:daily.filter(n=>n<0).length};
+    }).sort((a,b)=>Math.abs(b.net)-Math.abs(a.net)||a.parts[0].id-b.parts[0].id);
+    const residual=units(net)-ranked.reduce((n,g)=>n+units(g.net),0);
+    if(residual && (Math.abs(net)<.01 || num(value(units(net)-residual))!==num(net)))return null;
+    return {span,from:rows[0].date,to:f.row.date,net,counted,groups:ranked};
+  }
+
+  return {issuers,facts,report,selectProducts,trialNext,benchmark,dayRank};
 });

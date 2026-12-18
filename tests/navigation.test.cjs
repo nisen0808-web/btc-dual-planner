@@ -638,3 +638,29 @@ function historicalTrial(){
  current=dateSet('2025-06-23')[0];assert.doesNotMatch(dailyCard(),/flowBench|benchDate/);
 }
 test('回看日期和试算联动，切换窗口不更改输入，切换币种或日期不带入旧样本',()=>run(historicalTrial));
+
+function reportRanks(){
+ initState();asset='ETH';current=dateSet('2026-12-16')[0];
+ const copy=dailyNotes(asset,current).both;
+ assert.match(copy,/净减持量排第 14/);
+ assert.match(copy,/净增持量最少/);
+ assert.doesNotMatch(copy,/核对排名|查看当天日报/);
+ const view=dailyCard();
+ assert.match(view,/核对排名/);assert.match(view,/第 32 名/);assert.match(view,/24,040.38711358/);
+ assert.equal(view.match(/aria-current="date"/g).length,1);
+ const result={},buttons=['30','90'].map(v=>({dataset:{v},setAttribute(k,m){this[k]=m}}));
+ const root={querySelectorAll:()=>buttons,querySelector:()=>result};
+ const el={dataset:{do:'rankDays',v:'30'},closest:s=>s==='[data-do]'?el:root,getAttribute:()=>null};
+ const click=listeners.click.findLast(fn=>fn.toString().includes("case 'rankDays'"));
+ click({target:el});
+ assert.match(result.innerHTML,/第 5 名/);
+ assert.match(result.innerHTML,/2026-11-04 至 2026-12-16/);
+ assert.equal(buttons[0]['aria-pressed'],'true');
+ assert.equal((result.innerHTML.match(/<tr/g)||[]).length,6);
+ assert.equal(dailyNotes(asset,current).both,copy);
+ const earlier=dateSet('2026-12-10')[0];
+ assert.ok(result.innerHTML.includes('data-do="record" data-v="'+earlier.index+'"'));
+ asset='BTC';current=dateSet('2026-12-16')[0];assert.match(dailyCard(),/第 14 名/);
+ current=dateSet('2025-07-01')[0];assert.doesNotMatch(dailyCard(),/rankCheck/);
+}
+test('排名切换只改变核对表，逐日按钮和双币复制保留原日期口径',()=>run(reportRanks));

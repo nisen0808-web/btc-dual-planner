@@ -719,6 +719,7 @@ document.addEventListener('click',e=>{
   default:panelEvents(action,v,i);break;
   case 'copyBrief':case 'copyBriefs':copyDaily(action==='copyBriefs');break;
   case 'nextFlow':updateTrial(el,v);break;
+  case 'rankDays':changeRank(el,i);break;
   case 'benchRange':case 'benchPick':case 'benchApply':benchAction(el,action,v);break;
   case 'periodFilter':filterPeriod(el,v);break;
   case 'home':e.preventDefault();moveTo(latest(),0,true);break;
@@ -1172,6 +1173,44 @@ function periodAudit(f,line,productLine){
    (reason?esc(reason):'每只产品先合计七天，仅零计为持平。筛选只影响下表，复制时保留完整日报。')+'</p>'+
    periodFilters(c)+'<div class="periodResult" aria-live="polite">'+periodResult(f)+'</div></details></div>';
 }
+function rankList(r){
+ const {today,limit,count,rank,tied,last,entries,from}=r;
+ const verb=today.delta>0?'净增持':'净减持';
+ const dayButton=row=>'<button type="button" data-do="record" data-v="'+row.index+'" aria-label="查看 '+esc(row.date)+' 日报">'+esc(row.date)+'</button>';
+ const max=Math.abs(entries[0].row.delta);
+ const list=entries.map(({row,place})=>{
+  const selected=row===today;
+  const width=Math.abs(row.delta)/max*100;
+  return '<tr'+(selected?' class="rankSelected" aria-current="date"':'')+'><td>'+place+'</td>'+
+   '<th scope="row">'+(selected?'<strong>'+esc(row.date)+'</strong>':dayButton(row))+' <small>'+esc(row.col)+'</small></th>'+
+   '<td class="'+cl(row.delta)+'"><div class="rankValue"><i aria-hidden="true" style="width:'+width+'%"></i>'+
+   '<span>'+digits(Math.abs(row.delta),2,8)+'</span></div></td></tr>';
+ }).join('');
+ const lastInfo=last?'上一次'+verb+'量达到或超过本次的是 '+dayButton(last)+'，当天'+verb+' '+digits(Math.abs(last.delta),2,8)+' 枚。':
+  '这 '+limit+' 个披露日里，此前没有一天的'+verb+'量达到本次水平。';
+ return '<div class="rankFacts"><b>'+verb+'量'+(tied>1?'并列':'')+'第 '+rank+' 名'+(tied>1?'（'+tied+' 天同量）':'')+'</b>'+
+  '<span>'+esc(from.date)+' 至 '+esc(today.date)+' · '+count+' 天'+verb+'</span></div>'+
+  '<div class="rankPrev">'+lastInfo+'</div>'+
+  '<div class="rankScroll" role="region" aria-label="按'+verb+'量从大到小排列" tabindex="0"><table aria-label="近 '+limit+' 个披露日的'+verb+'量排名">'+
+  '<thead><tr><th scope="col">排名</th><th scope="col">日期 · 列</th><th scope="col">'+verb+'量（枚）</th></tr></thead><tbody>'+list+'</tbody></table></div>';
+}
+function rankCheck(note){
+ const {rankLine,ranking:r}=note;
+ const toggle=n=>'<button type="button" data-do="rankDays" data-v="'+n+'" aria-pressed="'+(r.limit===n)+'">'+n+' 日</button>';
+ return '<details class="rankCheck"><summary><span>'+esc(rankLine)+'</span><small>核对排名</small></summary>'+
+  '<div class="rankView"><div class="rankTools"><span>按同方向净变化的绝对值排序，含所选日。点日期查看当天日报。</span>'+
+  (r.limit===90?'<div role="group" aria-label="排名统计范围">'+toggle(30)+toggle(90)+'</div>':'')+'</div>'+
+  '<div class="rankResult" aria-live="polite">'+rankList(r)+'</div></div></details>';
+}
+function changeRank(el,n){
+ const root=el.closest('.rankCheck');
+ if(!root||!current?.date||el.getAttribute('aria-pressed')==='true')return;
+ const api=window.ETF_DAILY;
+ const r=api.dayRank(api.facts(asset,db[asset],current.index,90),n);
+ if(!r)return;
+ for(const btn of root.querySelectorAll('[data-do="rankDays"]'))btn.setAttribute('aria-pressed',String(+btn.dataset.v===n));
+ root.querySelector('.rankResult').innerHTML=rankList(r);
+}
 function dailyCard(){
  const notes=dailyNotes(asset,current);
  if(!notes)return '';
@@ -1180,7 +1219,7 @@ function dailyCard(){
  const copy=button('copyBrief','复制日报','copy','plain micro');
  const twin=both?button('copyBriefs','复制双币日报','','plain micro'):'';
  return '<section class="panel dailyCard" aria-label="现货 ETF 日报"><div class="dailyMeta"><div><b>现货 ETF 日报</b><span>'+esc(meta)+'</span></div><div class="dailyButtons">'+copy+twin+'</div></div>'+
-  '<h2>'+esc(title)+'</h2><div class="dailyBody">'+paragraphs.map(s=>'<p>'+esc(s)+'</p>').join('')+'</div>'+
+  '<h2>'+esc(title)+'</h2><div class="dailyBody">'+paragraphs.map(s=>s===notes.one.rankLine?rankCheck(notes.one):'<p>'+esc(s)+'</p>').join('')+'</div>'+
   (f.warning?'<p class="dailyCaution">'+esc(f.warning)+'</p>':'')+dailyCheck(f,omissionLine)+periodAudit(f,comparisonLine,productLine)+'</section>'
 }
 function overview(){

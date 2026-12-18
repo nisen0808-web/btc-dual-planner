@@ -1819,3 +1819,46 @@ dialog.rvModal{width:46rem}
  .benchTrial select{font-size:1rem;padding-inline:4px}
  .benchLegend{gap:4px 7px}
 }
+
+/* Rank current daily net change within its direction. */
+.rankCheck{margin:7px 0 9px;line-height:1.65;border-radius:8px;background:#f1f5fa;color:#233e5b}
+.rankCheck summary{display:flex;gap:5px 13px;justify-content:space-between;align-items:center;cursor:pointer;padding:9px 13px;list-style:none;font-size:.95rem;font-weight:550}
+.rankCheck summary::-webkit-details-marker{display:none}
+.rankCheck summary small{flex:none;font-weight:600;color:var(--main);font-size:.8rem}
+.rankCheck summary small:after{content:"";display:inline-block;width:6px;height:6px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:translateY(-2px) rotate(45deg);margin-left:7px}
+.rankCheck[open] summary small:after{transform:translateY(1px) rotate(225deg)}
+.rankCheck :focus-visible{outline:2px solid var(--main);outline-offset:1px}
+.rankView{padding:0 13px 13px;font-size:.84rem;font-variant-numeric:tabular-nums}
+.rankTools,.rankFacts,.rankTools [role=group]{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:5px 14px}
+.rankTools{border-top:1px solid #dbe4ef;padding:9px 0;color:#485c75}
+.rankTools [role=group]{gap:5px}
+.rankCheck button{border:0;background:transparent;font:inherit;color:var(--main);cursor:pointer;min-width:0;padding:0;text-decoration:underline;text-underline-offset:3px}
+.rankTools button{background:white;border:1px solid #c9d6e4;border-radius:6px;font-weight:600;min-height:34px;padding:4px 14px;text-decoration:none}
+.rankTools button[aria-pressed=true]{color:white;background:var(--main);border-color:var(--main)}
+.rankFacts{color:#4a607a}
+.rankFacts b{font-size:1rem;color:var(--ink)}
+.rankPrev{margin:4px 0 10px;overflow-wrap:anywhere}
+.rankScroll{overflow:auto;max-height:320px;border:1px solid #dbe4ef;background:white;border-radius:7px}
+.rankScroll table{width:100%;min-width:0;table-layout:fixed;border-collapse:separate;border-spacing:0}
+.rankScroll :is(th,td){font-size:.85rem;line-height:1.5;padding:8px 13px;border-bottom:1px solid #eef2f7;font-weight:500;color:#435571;text-align:right;white-space:normal;overflow-wrap:anywhere}
+.rankScroll tr>:first-child{text-align:center;width:13%;padding-inline:3px}
+.rankScroll tr>:nth-child(2){text-align:left;width:34%}
+.rankScroll thead th{position:sticky;top:0;background:#f8fafc;z-index:1}
+.rankScroll tbody th{background:transparent}
+.rankScroll small{font-size:.76rem;color:#50647b;white-space:nowrap}
+.rankScroll .rankSelected>*{background:#e9effc;color:var(--ink);font-weight:650}
+.rankScroll .up{color:#00745b}
+.rankScroll .down{color:#ad2945}
+.rankValue{position:relative}
+.rankValue i{position:absolute;right:0;top:0;height:100%;background:currentColor;opacity:.12;border-radius:3px}
+.rankValue span{position:relative;padding-right:5px}
+@media(max-width:660px){
+ .rankCheck summary{display:block;padding:9px 10px;font-size:.92rem}
+ .rankCheck summary small{display:block;margin-top:3px}
+ .rankView{padding:0 8px 9px}
+ .rankTools button{min-height:40px}
+ .rankScroll :is(th,td){font-size:clamp(.74rem,3.2vw,.85rem);padding:7px 3px}
+ .rankScroll tr>:nth-child(2){width:36%}
+ .rankScroll small{display:block;line-height:1.25}
+ .rankValue span{padding-right:2px}
+}

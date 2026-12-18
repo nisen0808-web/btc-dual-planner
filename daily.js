@@ -383,8 +383,49 @@
     return date+'的净'+side(f.net)+'量最大，达到 '+num(one.row.delta)+' 枚。即使剔除这一天，其余六日仍'+net(c.stress)+'。';
   }
 
+  // Newest first. Only rank within the same direction, never by a signed
+  // sort that would treat the smallest outflow as the largest reduction.
+  function dayRank(f,limit){
+    if(![30,90].includes(limit)||!f?.dayCheck||!(f.sample?.length>=limit))return null;
+    const recent=f.sample.slice(0,limit);
+    const today=recent[0], sign=Math.sign(units(today.delta));
+    if(!sign)return null;
+    const size=r=>sign*units(r.delta);
+    const same=recent.filter(r=>size(r)>0);
+    const last=same.slice(1).find(r=>size(r)>=size(today))||null;
+    const previous=same[1]||null;
+    const sorted=same.slice().sort((a,b)=>size(b)-size(a));
+    let place=0;
+    const entries=sorted.map((row,i)=>{
+      if(!i||size(row)!==size(sorted[i-1]))place=i+1;
+      return {row,place};
+    });
+    const count=same.length, rank=entries.find(e=>e.row===today).place;
+    const tied=entries.filter(e=>e.place===rank).length;
+    return {limit,from:recent.at(-1),today,count,rank,tied,entries,last,previous};
+  }
+
+  function rankSummary(r){
+    if(!r)return '';
+    const {today,count,rank,tied,limit,previous}=r;
+    const verb=side(today.delta), date=stamp(today.date);
+    if(count===1)return '近 '+limit+' 个披露日里，只有'+date+'出现净'+verb+'。';
+    const start='近 '+limit+' 个披露日里有 '+count+' 天净'+verb+'，';
+    if(tied===count)return start+'每次的净'+verb+'量都一样。';
+    const subject=date+'的净'+verb+'量';
+    if(rank+tied-1===count){
+      const share=Math.abs(units(today.delta)/units(previous.delta));
+      const ratio=percent(share);
+      const detail=tied===1&&share<.1&&ratio!=='10.00%'?
+        '，'+(share<.0001?'还不到':'仅相当于')+'上一次净'+verb+'（'+relativeDay(previous,today)+'）的 '+(share<.0001?'0.01%':ratio):'';
+      return start+subject+(tied>1?'并列':'')+'最少'+detail+'。';
+    }
+    if(rank===1)return start+subject+(tied>1?'并列':'')+'最多。';
+    return start+subject+(tied>1?'并列':'')+'排第 '+rank+'。';
+  }
+
   function report(asset,sheet,index){
-    const f=facts(asset,sheet,index);
+    const f=facts(asset,sheet,index,90);
     if(!f) return null;
     const {row,scope,run,prior,runNet,priorNet,driver,window:w}=f;
     const d=row.delta, subject=asset+' 现货 ETF', n=finite(d)?net(d):'', date=stamp(row.date);
@@ -430,13 +471,15 @@
         else if(w.length) detailLine=rolling(f)||breadth(f);
       }
     }
-    const paragraphs=[lead,detailLine].filter(Boolean);
+    const ranking=dayRank(f,90)||dayRank(f,30);
+    const rankLine=rankSummary(ranking);
+    const paragraphs=[lead,rankLine,detailLine].filter(Boolean);
     const comparisonLine=contrast(f.comparison);
     const productLine=productSummary(f.comparison);
     const omissionLine=omissionSummary(f);
     const text=[header,title,...paragraphs,omissionLine,[comparisonLine,productLine].filter(Boolean).join('\n'),f.warning].filter(Boolean).join('\n\n');
-    return {f,header,title,paragraphs,omissionLine,comparisonLine,productLine,text};
+    return {f,header,title,paragraphs,ranking,rankLine,omissionLine,comparisonLine,productLine,text};
   }
 
-  return {facts,report,selectProducts,trialNext,benchmark};
+  return {facts,report,selectProducts,trialNext,benchmark,dayRank};
 });

@@ -443,3 +443,80 @@ test('两个币种全部披露日，回看只取连续原列，逐项加回六�
     }
   }
 });
+
+test('同向排名限定完整披露区间，上一笔同等变化不含所选日',()=>{
+  const btc=result('BTC','2026-12-16'),eth=result('ETH','2026-12-16');
+  for(const [note,n,rank,count,date,amount] of [
+    [btc,30,11,24,'2026-12-14',-6078.9153],[btc,90,14,47,'2026-12-14',-6078.9153],
+    [eth,30,5,5,'2026-12-10',24040.38711358],[eth,90,32,32,'2026-12-10',24040.38711358]
+  ]){
+    const r=daily.dayRank(note.f,n);
+    assert.deepEqual([r.rank,r.count,r.last.date,r.last.delta],[rank,count,date,amount]);
+    assert.equal(r.from.date,n===30?'2026-11-04':'2026-08-11');
+    assert.equal(r.tied,1);
+    assert.ok(note.text.includes(note.rankLine));
+  }
+  assert.match(btc.rankLine,/47 天净减持.*排第 14/);
+  assert.match(eth.rankLine,/32 天净增持.*最少.*12月10日.*0\.92%/);
+  assert.equal(daily.dayRank(btc.f,7),null);
+  assert.equal(result('BTC','2025-07-01').ranking,null);
+  assert.equal(result('BTC','2025-04-17').rankLine,'');
+  assert.equal(result('BTC','2025-10-01').rankLine,'');
+});
+
+test('初始持仓、首个同向日、反向大额、并列、零净变化和八位差异',()=>{
+  function make(end){
+    const vals=[null,...Array(30-end.length).fill(0),...end,-888,999];
+    const s={funds:[{code:'T',region:'美国'}],days:vals.map((delta,i)=>({
+      date:new Date(Date.UTC(2026,0,1+i)).toISOString().slice(0,10),total:100,col:'A',delta,p:[[100,delta]]
+    }))};
+    assert.equal(daily.report('ETH',s,29).ranking,null);
+    return daily.report('ETH',s,30);
+  }
+  const tied=make([-10.00000001,-10,-9,500,-10]);
+  assert.deepEqual(tied.ranking.entries.map(x=>x.place),[1,2,2,4]);
+  assert.equal(tied.ranking.last.date,'2026-01-28');
+  assert.equal(tied.ranking.last.delta,-10);
+  assert.equal(tied.ranking.rank,2);
+  assert.equal(tied.ranking.tied,2);
+  assert.match(tied.rankLine,/并列排第 2/);
+  const first=make([-40,10]);
+  assert.equal(first.ranking.last,null);assert.match(first.rankLine,/只有/);
+  const most=make([10,1,-200,15]);
+  assert.equal(most.ranking.last,null);assert.match(most.rankLine,/最多/);
+  assert.equal(make([10,0]).ranking,null);
+  assert.match(make([2,2,2]).rankLine,/都一样/);
+  assert.match(make([3,2,2]).rankLine,/并列最少/);
+  assert.match(make([1,.00000001]).rankLine,/还不到上一次净增持.*的 0\.01%/);
+});
+
+test('两张表按时间倒推每个有效区间，核实名次、并列和最近一次同向等量或以上',()=>{
+  for(const a of ['BTC','ETH']){
+    const s=db[a];
+    const checks=s.days.map((_,i)=>daily.facts(a,s,i));
+    for(const [i,day] of s.days.entries()){
+      const note=daily.report(a,s,i);
+      let count=checks[i].dayCheck?7:0;
+      while(count>=7&&count<90&&checks[i-count+7].roll)count++;
+      const limit=count>=90?90:count>=30?30:0;
+      assert.equal(note.ranking?.limit??0,day.delta?limit:0);
+      for(const n of [30,90]){
+        const r=daily.dayRank(note.f,n);
+        if(!day.delta||count<n){assert.equal(r,null);continue}
+        const direction=Math.sign(day.delta),delta=Math.abs(ticks(day.delta));
+        const same=s.days.slice(i+1-n,i+1).filter(x=>x.delta*direction>0);
+        const bigger=same.filter(x=>Math.abs(ticks(x.delta))>delta);
+        const tied=same.filter(x=>Math.abs(ticks(x.delta))===delta);
+        const last=same.slice(0,-1).reverse().find(x=>Math.abs(ticks(x.delta))>=delta);
+        assert.deepEqual([r.rank,r.tied,r.count],[bigger.length+1,tied.length,same.length]);
+        assert.equal(r.last,last??null);
+        assert.equal(r.previous,same.at(-2)??null);
+        assert.equal(r.entries.length,same.length);
+        assert.equal(r.today,day);
+        for(let j=1;j<r.entries.length;j++){
+          assert.ok(Math.abs(r.entries[j-1].row.delta)>=Math.abs(r.entries[j].row.delta));
+        }
+      }
+    }
+  }
+});

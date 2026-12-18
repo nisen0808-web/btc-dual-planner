@@ -101,3 +101,22 @@ test('断点后注明连续统计起点，两只全量时直接列数字，跨�
   const cross=daily.report('BTC',sheet,8);
   assert.match(cross.text,/2025年12月29日/);
 });
+
+test('细小差额不可归因，回补比例按显示口径判断，七日含零时列齐七天',()=>{
+  const fixture=values=>{
+    const days=[null,...values].map((x,i)=>({date:'2026-12-'+String(i+1).padStart(2,'0'),col:'B',p:[[200000,x]],total:200000,delta:x}));
+    return {days,funds:[{code:'A',region:'美国'}]}
+  };
+  const gap=fixture([.00000050]);
+  gap.days[1].p[0][1]=.00000001;
+  const one=daily.report('BTC',gap,1);
+  assert.equal(one.f.driver,null);assert.match(one.text,/0.0000005 枚/);
+  assert.doesNotMatch(one.text,/0.00000001 枚/);
+  assert.equal(daily.report('BTC',fixture([.00000050]),1).f.driver.count,1);
+  const near=daily.report('BTC',fixture([-50000,-50000,9999]),3);
+  assert.match(near.title,/10.00%/);assert.doesNotMatch(near.title,/只补回/);
+  const flat=daily.report('ETH',fixture([1,0,-1,1,-1,1,0]),7);
+  assert.match(flat.text,/净增持 3 天，净减持 2 天，净变化为零 2 天/);
+  assert.equal(flat.f.net,1);
+  assert.equal(result('BTC','2024-05-31').f.usable,true);
+});

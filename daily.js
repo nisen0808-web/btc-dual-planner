@@ -36,10 +36,14 @@
       regions.set(region,regions.get(region)+units(change));
       if(change !== 0) moves.push({code,change});
     });
-    // Ignore only sub-micro-unit discrepancies from 8-decimal source rounding.
-    const gap = [...regions.values()].reduce((sum,v)=>sum+v,0)-units(row.delta);
+    // Tiny differences from 8-decimal rounding are tolerated only if they
+    // don't change the shown amount. Below 0.01 the full precision matters.
+    const movement = [...regions.values()].reduce((sum,v)=>sum+v,0);
+    const gap = movement-units(row.delta);
+    const matches = gap===0 || (Math.abs(gap)<100 && Math.abs(row.delta)>=.01 &&
+      num(value(movement))===num(row.delta));
     const ok = !missing && finite(row.total) && finite(row.delta) && regions.size>0 &&
-      Math.abs(gap)<100 && Math.abs(balances-units(row.total))<100;
+      matches && Math.abs(balances-units(row.total))<100;
     return {ok, moves, regions, scope:[...regions.keys()].sort().join('、')};
   }
 
@@ -112,6 +116,10 @@
 
   const count = n => ['零','一','两','三','四','五','六','七','八','九','十'][n] || String(n);
   const net = n => n===0 ? '净变化为零' : '净'+side(n)+' '+num(n)+' 枚';
+  function breadth(f){
+    const flat=7-f.positive-f.negative;
+    return '最近七个交易日，净增持 '+f.positive+' 天，净减持 '+f.negative+' 天'+(flat?'，净变化为零 '+flat+' 天':'')+'，合计'+net(f.net)+'。';
+  }
   function percent(r){
     const x=Math.abs(r)*100;
     if(x>0 && x<.01) return '不足 0.01%';
@@ -172,7 +180,7 @@
       lead='原表总持仓为 '+num(row.total)+' 枚。';
     }else if(d===0){
       title='当天持仓净变化为零';
-      lead=w.length?'最近七个交易日有 '+f.positive+' 天净增持、'+f.negative+' 天净减持，合计'+net(f.net)+'。':'原表总持仓为 '+num(row.total)+' 枚。';
+      lead=w.length?breadth(f):'原表总持仓为 '+num(row.total)+' 枚。';
       detailLine=rolling(f);
     }else{
       const verb=side(d), opposite=d>0?'减持':'增持';
@@ -183,7 +191,8 @@
         const small=Math.abs(d)<Math.abs(priorNet), left=value(units(priorNet)+units(d));
         const what=d>0?'补回':'回吐';
         const pct=percent(d/priorNet);
-        title=small?'转为'+verb+'，'+(Math.abs(d/priorNet)<.1?'只':'')+what+'了此前'+count(prior)+'天'+opposite+'量的 '+pct:
+        const modest=Math.abs(d/priorNet)<.1 && pct!=='10.00%';
+        title=small?'转为'+verb+'，'+(modest?'只':'')+what+'了此前'+count(prior)+'天'+opposite+'量的 '+pct:
           '一天的'+verb+'量'+(left?'超过':'抵消')+'了此前'+count(prior)+'天的全部'+opposite+'量';
         const regions=driver?.regions;
         const pair=regions?.length===2&&regions.every(r=>r.delta*d>0 && Math.abs(r.delta/d-.5)<.05);
@@ -203,7 +212,7 @@
           (prior?'由'+opposite+'转为'+verb+'，当天'+n:'当天'+n);
         lead=current+focusLine;
         if(w.length && run>=7) detailLine='最近七个交易日每天都在'+verb+'，共'+net(f.net)+'。当日'+verb+'量占其中的 '+percent(d/f.net)+'。';
-        else if(w.length) detailLine=rolling(f)||'最近七个交易日，净增持 '+f.positive+' 天，净减持 '+f.negative+' 天，合计'+net(f.net)+'。';
+        else if(w.length) detailLine=rolling(f)||breadth(f);
       }
     }
     const paragraphs=[lead,detailLine].filter(Boolean);

@@ -602,3 +602,39 @@ function dayTrial(){
  current=dateSet('2025-07-01')[0];assert.match(dailyCard(),/nextFlowValue/);
 }
 test('试算预设、正负切换和错误恢复不污染复制正文，不跨越断点',()=>run(dayTrial));
+
+function historicalTrial(){
+ initState();asset='BTC';current=dateSet('2026-12-16')[0];
+ const copy=dailyNotes(asset,current).both;
+ const card=dailyCard();
+ assert.match(card,/30 个可比披露日中有 0 天高于该值/);
+ assert.match(card,/净减持 10,495.1647856/);
+ assert.doesNotMatch(card,/最近高于持平值/);
+ const out={},field={value:'77',focus(){},scrollIntoView(){},setAttribute(k,v){this[k]=v},closest(){return trial}};
+ const trial={querySelector:s=>s==='input'?field:out};
+ const summary={},body={},preview={},sel={value:'0'};
+ const root={querySelector:s=>s==='.benchSummary'?summary:field};
+ const box={dataset:{limit:'30'},closest:()=>root,querySelectorAll:()=>[],
+   querySelector:s=>s==='.benchBody'?body:s==='#benchDate'?sel:preview};
+ const el={closest:()=>box};
+ benchAction(el,'benchRange','90');
+ assert.match(body.innerHTML,/2026-09-21/);
+ assert.match(summary.textContent,/90 个可比披露日中有 0 天/);
+ assert.equal(field.value,'77');
+ const b=ETF_DAILY.benchmark(db[asset],current.index,90);
+ benchAction(el,'benchPick',String(b.rows.indexOf(b.highest)));
+ assert.match(preview.innerHTML,/净减持 4,305.8598856/);
+ benchAction(el,'benchApply');
+ assert.equal(field.value,'15327.3362');assert.match(out.textContent,/净减持 4,305.8598856/);
+ sel.value='0';benchAction(el,'date');benchAction(el,'benchApply');
+ assert.equal(field.value,'-5889.5225756');
+ assert.equal(dailyNotes(asset,current).both,copy);
+ asset='ETH';current=dateSet('2026-12-16')[0];
+ assert.match(dailyCard(),/30 个可比披露日中有 1 天/);
+ assert.match(dailyCard(),/净增持 1,120.79935132/);
+ assert.match(dailyCard(),/最近高于持平值/);
+ asset='BTC';current=dateSet('2025-07-01')[0];
+ assert.match(dailyCard(),/连续可比记录仅 7 天/);
+ current=dateSet('2025-06-23')[0];assert.doesNotMatch(dailyCard(),/flowBench|benchDate/);
+}
+test('回看日期和试算联动，切换窗口不更改输入，切换币种或日期不带入旧样本',()=>run(historicalTrial));

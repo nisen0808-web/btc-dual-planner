@@ -373,3 +373,73 @@ test('原七日为零、恰好抵消、最大日并列和非法试算输入',()=
   assert.equal(result('BTC','2025-06-23').f.dayCheck,null);
   assert.equal(result('BTC','2025-07-01').f.dayCheck.cases.length,7);
 });
+
+test('回看固定持平值，样本最大值和最近高于持平值的日期分别核算',()=>{
+  for(const [a,n,above,latest,high,after] of [
+    ['BTC',30,0,null,'2026-12-08',-10495.1647856],
+    ['BTC',90,0,null,'2026-09-21',-4305.8598856],
+    ['ETH',30,1,'2026-12-10','2026-12-10',1120.79935132],
+    ['ETH',90,21,'2026-12-10','2026-08-27',66668.54515317]
+  ]){
+    const s=db[a],i=s.days.findIndex(r=>r.date==='2026-12-16');
+    const b=daily.benchmark(s,i,n);
+    assert.deepEqual([b.rows.length,b.above,b.flat,b.below],[n,above,0,n-above]);
+    assert.equal(b.rows.at(-1).date,n===30?'2026-11-04':'2026-08-11');
+    assert.equal(b.latest?.date??null,latest);
+    assert.deepEqual([b.highest.date,b.highest.net],[high,after]);
+    assert.equal(b.target,a==='BTC'?19633.1960856:22919.58776226);
+  }
+  const btc=(date,n=90)=>daily.benchmark(db.BTC,db.BTC.days.findIndex(r=>r.date===date),n);
+  assert.equal(btc('2025-06-23'),null);
+  assert.equal(btc('2025-07-01').rows.length,7);
+  assert.equal(btc('2025-04-17').rows.at(-1).date,'2025-04-03');
+  assert.equal(btc('2025-10-01').rows.at(-1).date,'2025-09-23');
+  assert.equal(btc('2026-12-16',31),null);
+});
+
+test('零持平值、负持平值、相差一亿分之一、极值并列和未来记录',()=>{
+  const build=values=>({funds:[{region:'美国',code:'T'}],days:[null,...values,999].map((x,i)=>({
+    date:'2026-01-'+String(i+1).padStart(2,'0'),col:String.fromCharCode(65+i),total:100,delta:x,p:[[100,x]]
+  }))});
+  const s=build([0,-.00000001,.00000001,0,0,0,0]);
+  const z=daily.benchmark(s,7);
+  assert.deepEqual([z.target,z.above,z.flat,z.below],[0,1,5,1]);
+  assert.equal(z.highest.date,'2026-01-04');
+  assert.equal(z.rows[0].date,'2026-01-08');
+  const t=build([-1,-.99999999,-1.00000001,1,1,1,0]);
+  const b=daily.benchmark(t,7);
+  assert.deepEqual([b.target,b.above,b.flat,b.below],[-1,5,1,1]);
+  assert.equal(b.highest.date,'2026-01-07');
+  assert.equal(b.lowest.net,-.00000001);
+  assert.equal(b.rows[5].net,.00000001);
+  assert.equal(b.latest.date,'2026-01-08');
+  assert.equal(daily.benchmark(t,6),null);
+});
+
+test('两个币种全部披露日，回看只取连续原列，逐项加回六日合计',()=>{
+  for(const a of ['BTC','ETH']){
+    const s=db[a];
+    const checks=s.days.map((_,i)=>daily.facts(a,s,i));
+    for(const [i,f] of checks.entries()){
+      const b=daily.benchmark(s,i,90);
+      if(!f.dayCheck){assert.equal(b,null);continue}
+      // An eighth comparable day lets the preceding seven-day window roll back once.
+      let start=i;
+      while(start>i-83&&checks[start].roll)start--;
+      const expected=s.days.slice(start-6,i+1).reverse();
+      assert.equal(b.rows.length,expected.length);
+      const base=BigInt(sum(s.days.slice(i-5,i+1)));
+      let up=0,flat=0;
+      for(const [j,r] of expected.entries()){
+        const item=b.rows[j],net=base+BigInt(ticks(r.delta));
+        assert.equal(item.date,r.date);assert.equal(item.col,r.col);
+        assert.equal(item.delta,r.delta);assert.equal(BigInt(ticks(item.net)),net);
+        if(net>0n)up++;
+        if(!net)flat++;
+      }
+      assert.deepEqual([b.above,b.flat,b.below],[up,flat,expected.length-up-flat]);
+      assert.equal(b.highest.delta,Math.max(...expected.map(r=>r.delta)));
+      assert.equal(b.lowest.delta,Math.min(...expected.map(r=>r.delta)));
+    }
+  }
+});

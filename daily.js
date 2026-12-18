@@ -213,7 +213,7 @@
     return {input:value(input||0),net:value(result)};
   }
 
-  function facts(asset,sheet,index){
+  function facts(asset,sheet,index,lookback=0){
     const {days}=sheet, row=days[index];
     if(!row?.date) return null;
     const prof=profile(sheet,row), d=row.delta;
@@ -231,9 +231,10 @@
     f.usable=true;
     f.driver=drivers(prof,d);
 
-    const trailing=[];
+    // A longer comparison must not extend warnings or alter streaks.
+    const trailing=[], depth=Math.max(14,lookback);
     let inStreak=!!d;
-    for(let i=index;i>0 && (trailing.length<14 || inStreak);i--){
+    for(let i=index;i>0 && (trailing.length<depth || inStreak);i--){
       const r=days[i];
       const p=i===index?prof:profile(sheet,r);
       const gap=i<index && undatedBetween(sheet,r,days[i+1]);
@@ -255,6 +256,7 @@
       if(f.prior) f.priorFrom=trailing[f.run+f.prior-1].date;
     }
     if(trailing.length>=7){
+      if(lookback) f.sample=trailing.slice(0,lookback);
       f.window=trailing.slice(0,7).reverse();
       f.net=total(f.window);
       f.dayCheck=inspectDays(f.window);
@@ -271,6 +273,24 @@
       (!f.window.length?'此后不足七个交易日。':!f.comparison?'此后不足十四个交易日，暂不比较前后两段。':'');
     if(f.boundary) f.warning+='连续变化只从 '+f.boundary+' 起计算，不跨越不可比的记录。';
     return f;
+  }
+
+  // Apply each past day to the SAME remaining six days. This is a
+  // distribution of single-day changes, not a series of seven-day returns.
+  function benchmark(sheet,index,limit=30){
+    if(![30,90].includes(limit)) return null;
+    const f=facts('',sheet,index,limit);
+    if(!f?.dayCheck) return null;
+    const target=units(f.dayCheck.balance);
+    const rows=f.sample.map(r=>({
+      date:r.date,col:r.col,delta:r.delta,net:value(units(r.delta)-target)
+    }));
+    const above=rows.filter(r=>r.net>0);
+    const flat=rows.filter(r=>r.net===0).length;
+    const highest=rows.reduce((a,b)=>a.net>=b.net?a:b);
+    const lowest=rows.reduce((a,b)=>a.net<=b.net?a:b);
+    return {limit,rows,target:f.dayCheck.balance,above:above.length,flat,
+      below:rows.length-above.length-flat,latest:above[0]||null,highest,lowest};
   }
 
   const count = n => ['零','一','两','三','四','五','六','七','八','九','十'][n] || String(n);
@@ -418,5 +438,5 @@
     return {f,header,title,paragraphs,omissionLine,comparisonLine,productLine,text};
   }
 
-  return {facts,report,selectProducts,trialNext};
+  return {facts,report,selectProducts,trialNext,benchmark};
 });

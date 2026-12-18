@@ -719,6 +719,7 @@ document.addEventListener('click',e=>{
   default:panelEvents(action,v,i);break;
   case 'copyBrief':case 'copyBriefs':copyDaily(action==='copyBriefs');break;
   case 'nextFlow':updateTrial(el,v);break;
+  case 'benchRange':case 'benchPick':case 'benchApply':benchAction(el,action,v);break;
   case 'periodFilter':filterPeriod(el,v);break;
   case 'home':e.preventDefault();moveTo(latest(),0,true);break;
   case 'page':
@@ -781,6 +782,7 @@ document.addEventListener('change',e=>{
  const el=e.target,v=el.value;
  switch(el.id){
   case 'periodProduct':filterPeriod(el,v);break;
+  case 'benchDate':benchAction(el,'date',v);break;
   case 'decimals':panelEvents('decimals',v,+v);break;
 
   case 'yy':case 'mm':month=$('#yy').value+'-'+$('#mm').value.padStart(2,'0');month=[S().start.slice(0,7),month,S().end.slice(0,7)].sort()[1];calView();break;
@@ -1021,6 +1023,66 @@ function dayOmissions(f,rowLabel){
   '<table class="dayOmissions" aria-label="逐日剔除后的六日净变化"><thead><tr><th scope="col">日期 · 列</th><th scope="col">当日净变化</th><th scope="col">其余六日合计</th></tr></thead><tbody>'+
    rows+'</tbody></table><p>每次只剔除左侧一天。六日合计与原七日合计一正一负时标为转向。先按原始精度计算，再四舍五入。</p>';
 }
+// Each historical day is a separate input for the next-session calculator.
+function benchSummary(b){
+ return '下期七日持平所需日变 '+digits(b.target,2,8,true)+' 枚，近 '+b.rows.length+' 个可比披露日中有 '+b.above+' 天高于该值。';
+}
+function benchSample(b){
+ const {rows,above,flat,below,highest,lowest,latest}=b;
+ const groups=[['高于',above,'above',1],['等于',flat,'equal',0],['低于',below,'below',-1]];
+ const bar=groups.map(([,n,key])=>'<i class="'+key+'" style="flex:'+n+'"></i>').join('');
+ const legend=groups.map(([label,n,key])=>'<span class="'+key+'">'+label+' <b>'+n+'</b> 天</span>').join('');
+ const options=groups.filter(g=>g[1]).map(([label,n,,sign])=>
+  '<optgroup label="'+label+'持平值 · '+n+' 天">'+rows.map((r,i)=>Math.sign(r.net)===sign?
+   '<option value="'+i+'"'+(r===highest?' selected':'')+'>'+esc(r.date)+'　'+digits(r.delta,2,8,true)+'</option>':'').join('')+'</optgroup>').join('');
+ const quick=(label,r)=>'<button type="button" data-do="benchPick" data-v="'+rows.indexOf(r)+'">'+label+'</button>';
+ return '<p class="benchDates">'+esc(rows.at(-1).date)+' 至 '+esc(rows[0].date)+' · '+
+   (rows.length<b.limit?'连续可比记录仅 '+rows.length+' 天，按实际天数统计':'含所选日，共 '+rows.length+' 天')+'</p>'+
+  '<div class="benchBar" aria-hidden="true">'+bar+'</div><div class="benchLegend">'+legend+'</div>'+
+  '<div class="benchPick">'+quick('单日最高',highest)+quick('单日最低',lowest)+(latest?quick('最近高于持平值',latest):'')+'</div>'+
+  '<div class="benchTrial"><select id="benchDate" aria-label="选择历史日期及当日净变化（枚）">'+options+'</select>'+
+   '<div class="benchPreview" aria-live="polite">'+benchPreview(highest)+'</div>'+
+   '<button type="button" data-do="benchApply">代入上方试算</button></div>';
+}
+function benchPreview(r){
+ return '<span>原表 '+esc(r.col)+' 列 · 代入后</span> <strong class="'+cl(r.net)+'">'+trialLabel(r.net)+'</strong>';
+}
+function benchPanel(b){
+ const button=n=>'<button type="button" data-do="benchRange" data-v="'+n+'" aria-pressed="'+(b.limit===n)+'">'+n+' 日</button>';
+ return '<section class="flowBench" aria-label="持平值与历史单日净变化对比" data-limit="'+b.limit+'">'+
+  '<div class="benchHead"><h3>历史单日净变化与持平值对比</h3><div role="group" aria-label="回看披露日数">'+button(30)+button(90)+'</div></div>'+
+  '<div class="benchBody">'+benchSample(b)+'</div>'+
+  '<p>用所选历史日的净变化加上本期余下六日合计。每次都用同一个持平值，出现次数不代表未来概率。</p></section>';
+}
+function benchAction(el,action,v){
+ const box=el.closest('.flowBench'),root=box?.closest('.dayCheck');
+ if(!root||!current?.date)return;
+ const limit=Number(action==='benchRange'?v:box.dataset.limit);
+ const b=window.ETF_DAILY.benchmark(db[asset],current.index,limit);
+ if(!b)return;
+ if(action==='benchRange'){
+   if(limit===Number(box.dataset.limit))return;
+   box.dataset.limit=String(limit);
+   for(const btn of box.querySelectorAll('[data-do="benchRange"]'))btn.setAttribute('aria-pressed',String(btn.dataset.v===v));
+   box.querySelector('.benchBody').innerHTML=benchSample(b);
+   root.querySelector('.benchSummary').textContent=benchSummary(b);
+   return;
+ }
+ const select=box.querySelector('#benchDate');
+ const i=Number(action==='benchPick'?v:select.value);
+ if(!Number.isInteger(i)||!b.rows[i])return;
+ const r=b.rows[i];
+ if(action==='benchApply'){
+   const field=root.querySelector('#nextFlowValue');
+   field.value=digits(r.delta,0,8).replaceAll(',','').replace('−','-');
+   updateTrial(field);
+   field.focus({preventScroll:true});
+   field.scrollIntoView({block:'center'});
+   return;
+ }
+ select.value=String(i);
+ box.querySelector('.benchPreview').innerHTML=benchPreview(r);
+}
 function dailyCheck(f,omissionLine){
  const line=(label,n)=>'<div><span>'+label+'</span><b class="'+cl(n)+'">'+digits(n,2,n&&Math.abs(n)<.01?8:2,true)+'</b></div>';
  const rows=f.window;
@@ -1028,8 +1090,11 @@ function dailyCheck(f,omissionLine){
  const prior=f.roll;
  const rowLabel=r=>(r.date.slice(0,4)===f.row.date.slice(0,4)?r.date.slice(5):r.date).replaceAll('-','/')+' · '+r.col;
  const explanation=prior?line('截至上一交易日',prior.previous)+line('移出 '+rowLabel(prior.out),prior.out.delta)+line('计入 '+rowLabel(f.row),f.row.delta)+line('截至所选日',f.net):line('截至所选日',f.net);
- return '<p class="dayFinding">'+esc(omissionLine)+'</p><details class="dailyCheck dayCheck"><summary>核对七日变化 · 逐日剔除与下期试算</summary>'+
+ const b=window.ETF_DAILY.benchmark(db[f.asset],f.row.index,30);
+ return '<p class="dayFinding">'+esc(omissionLine)+'</p><details class="dailyCheck dayCheck"><summary>核对七日变化 · 逐日剔除与下期试算'+
+    (b?'<span class="benchSummary">'+benchSummary(b)+'</span>':'')+'</summary>'+
     '<div class="dailyAudit dayLayout"><div>'+dayOmissions(f,rowLabel)+'</div>'+nextFlowBox(f)+'</div>'+
+    (b?benchPanel(b):'')+
     '<div class="dayRoll"><h3>七日合计'+(prior?' · 与上一交易日比较':'')+'</h3><div class="dailyMath">'+explanation+'</div>'+
     '<p>'+(prior?'两个七日有六天重合。上一交易日的七日合计减去移出日的净变化，再加上所选日的净变化。':'此前不足七个可比交易日。')+'按原始精度求和，显示时取舍小数。</p></div></details>';
 }

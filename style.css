@@ -1784,3 +1784,38 @@ dialog.rvModal{width:46rem}
  .nextFlow button,.flowField input{min-height:40px}
  .dayRoll .dailyMath{grid-template-columns:1fr}
 }
+
+/* Historical single-day changes, evaluated against the same six days. */
+.dayCheck .benchSummary{display:block;font-weight:500;font-size:.87rem;line-height:1.65;color:#405974;font-variant-numeric:tabular-nums;overflow-wrap:anywhere;margin:3px 0 7px}
+.flowBench{border-block-start:1px solid var(--border);margin-top:12px;padding:14px 0 0;font-variant-numeric:tabular-nums;min-width:0}
+.flowBench h3{font-size:.93rem;color:var(--ink);margin:0}
+.benchHead,.benchHead [role=group],.benchPick,.benchLegend{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.benchHead{justify-content:space-between;gap:10px}
+.flowBench button,.flowBench select{font:inherit;font-weight:550;line-height:1.4;background:#fff;color:var(--main);padding:7px 12px;border-radius:7px;border:1px solid #c8d7e2;min-height:36px;cursor:pointer;max-width:100%}
+.flowBench button:hover,.flowBench select:hover{border-color:var(--main)}
+.flowBench :focus-visible{outline:2px solid var(--main);outline-offset:2px}
+.flowBench [aria-pressed=true],.flowBench [data-do=benchApply]{background:var(--main);border-color:var(--main);color:white}
+.flowBench p{font-size:.81rem;line-height:1.65;margin:7px 0;color:#526479}
+.flowBench .benchDates{margin:2px 0 9px}
+.benchBar{display:flex;height:7px;gap:0;border-radius:4px;overflow:hidden}
+.flowBench .above{--tone:#0c886c}
+.flowBench .equal{--tone:#8394aa}
+.flowBench .below{--tone:#c15268}
+.benchBar i,.benchLegend span:before{background:var(--tone)}
+.benchLegend{justify-content:space-between;gap:4px 12px;color:#455b76;margin:7px 0 14px}
+.benchLegend span:before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px}
+.benchLegend b{font-size:1rem;color:var(--ink)}
+.benchPick{margin:0 0 8px}
+.benchTrial{display:grid;grid-template-columns:minmax(245px,1fr) minmax(0,1.8fr) auto;align-items:center;gap:12px;background:#f4f8fb;padding:12px;border-radius:9px}
+.benchTrial select{width:100%;min-width:0;color:var(--ink)}
+.benchPreview{overflow-wrap:anywhere;line-height:1.55;color:#485b71}
+.benchPreview strong{font-size:.93rem;display:inline-block}
+.benchPreview .up{color:#00755b}
+.benchPreview .down{color:#b12a46}
+@media(max-width:780px){
+ .benchTrial{grid-template-columns:minmax(0,1fr);gap:8px;padding:10px}
+ .flowBench button,.flowBench select{min-height:42px;padding:7px 9px}
+ .flowBench .benchDates{margin-top:8px}
+ .benchTrial select{font-size:1rem;padding-inline:4px}
+ .benchLegend{gap:4px 7px}
+}

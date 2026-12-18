@@ -303,3 +303,73 @@ test('小额、无单边、并列、精确抵消和接近百分之百均不误�
   assert.ok(result('BTC','2026-06-05').f.comparison.breakdown.groups.turnUp.rows.some(p=>p.code==='HODL'&&p.to===.009));
   assert.ok(result('ETH','2025-01-06').f.comparison.breakdown.groups.turnDown.rows.some(p=>p.code==='ETHV'&&p.to===-.004));
 });
+
+test('逐日剔除与下一交易日滚动分开核算，持平值上下相差一亿分之一枚',()=>{
+  const md=readFileSync(join(root,'README.md'),'utf8');
+  for(const [a,stress,balance,omit] of [['BTC',-4416.2494856,19633.1960856,'4,416.25'],['ETH',-1226.18281681,22919.58776226,'1,226.18']]){
+    const n=result(a,'2026-12-16'),c=n.f.dayCheck;
+    assert.equal(c.falling,7);assert.equal(c.flips,0);assert.equal(c.stress,stress);
+    assert.equal(c.leaders[0].row.date,'2026-12-14');assert.equal(c.cases[0].row.date,'2026-12-08');
+    assert.equal(c.balance,balance);assert.equal(c.base,-balance);
+    assert.ok(n.omissionLine.includes(omit)&&n.omissionLine.includes('12月14日'));
+    assert.ok(md.includes(n.omissionLine)&&n.text.includes(n.omissionLine));
+    for(const diff of [-1,0,1])assert.equal(daily.trialNext(c,((ticks(balance)+diff)/1e8).toFixed(8)).net,diff/1e8);
+  }
+  const prev=result('BTC','2026-12-15');
+  assert.equal(prev.f.dayCheck.flips,4);assert.match(prev.omissionLine,/4 次转为净增持/);
+  const neg=result('BTC','2026-12-14');
+  assert.equal(neg.f.dayCheck.balance,-5453.544);assert.match(neg.omissionLine,/只有剔除12月4日/);
+  assert.equal(daily.trialNext(neg.f.dayCheck,'−5,453.544').net,0);
+  const cross=result('ETH','2026-01-02');
+  assert.equal(cross.f.dayCheck.flips,1);assert.match(cross.omissionLine,/2025年12月24日/);
+  assert.equal(cross.f.dayCheck.balance,32712.62008167);
+});
+test('全部历史有效七日逐行独立加总六笔，能与下一笔真实的可比七日核平',()=>{
+  for(const a of ['BTC','ETH']){
+    const s=db[a];
+    let valid=0, consecutive=0;
+    for(let i=0;i<s.days.length;i++){
+      const n=daily.report(a,s,i),c=n.f.dayCheck;
+      if(!n.f.window.length){assert.equal(c,null);assert.equal(n.omissionLine,'');continue}
+      valid++;
+      const w=s.days.slice(i-6,i+1);
+      assert.equal(c.cases.length,7);
+      const direct=w.map((_,i)=>w.reduce((v,r,j)=>i===j?v:v+BigInt(ticks(r.delta)),0n));
+      for(const [j,x] of c.cases.entries()){
+        assert.equal(x.row,w[j]);assert.equal(BigInt(ticks(x.remaining)),direct[j]);
+        assert.equal(x.flip,BigInt(ticks(n.f.net))*direct[j]<0n);
+      }
+      assert.equal(c.rising+c.falling+c.flat,7);
+      assert.equal(c.flips,c.cases.filter(x=>x.flip).length);
+      assert.equal(c.balance,c.base===0?0:-Number(direct[0])/1e8);
+      assert.equal(daily.trialNext(c,c.balance.toFixed(8)).net,0);
+      const next=daily.facts(a,s,i+1);
+      if(next?.roll){
+        consecutive++;
+        assert.equal(daily.trialNext(c,next.row.delta.toFixed(8)).net,next.net);
+      }
+    }
+    assert.ok(valid>500&&consecutive>500);
+  }
+});
+test('原七日为零、恰好抵消、最大日并列和非法试算输入',()=>{
+  const make=values=>daily.report('ETH',{funds:[{code:'e',region:'美国'}],days:[null,...values].map((x,i)=>({
+    date:'2026-01-0'+(i+1),col:'E',delta:x,total:100,p:[[100,x]]
+  }))},values.length);
+  const zero=make([1,-1,0,0,0,0,0]), c=zero.f.dayCheck;
+  assert.deepEqual([c.flips,c.flat,c.rising,c.falling],[0,5,1,1]);assert.doesNotMatch(zero.omissionLine,/转为/);
+  const flat=make([1,-1,0,0,0,0,2]);
+  assert.equal(flat.f.dayCheck.flat,1);assert.equal(flat.f.dayCheck.flips,0);assert.match(flat.omissionLine,/1 次持平/);
+  const tie=make([3,3,-2,-2,0,0,0]);
+  assert.equal(tie.f.dayCheck.leaders.length,2);assert.equal(tie.f.dayCheck.flips,2);assert.match(tie.omissionLine,/2 次净减持/);
+  const blank=make(Array(7).fill(0)).f.dayCheck;
+  assert.equal(blank.balance,0);
+  for(const input of ['nan','',' ',null,'+','--2','0.000000001','1,23','12345678','1e3','0x12','5abc','1 2','.']){
+    assert.equal(daily.trialNext(c,input),null);
+  }
+  for(const [s,n] of [['+1，234.56',1234.56],[' −.01 ',-.01],['-0',0],['.123',.123],['9999999.99999999',9999999.99999999]])
+    assert.equal(daily.trialNext(blank,s).net,n);
+  assert.equal(daily.trialNext(null,'1'),null);
+  assert.equal(result('BTC','2025-06-23').f.dayCheck,null);
+  assert.equal(result('BTC','2025-07-01').f.dayCheck.cases.length,7);
+});

@@ -178,11 +178,46 @@
     });
   }
 
+  // Remove one original day at a time. A six-day subtotal is never a new
+  // seven-day observation. Only the oldest row rolls off at the next step.
+  function inspectDays(rows){
+    const sum=rows.reduce((s,r)=>s+units(r.delta),0);
+    const sign=Math.sign(sum);
+    const cases=rows.map(row=>{
+      const rest=sum-units(row.delta);
+      return {row,remaining:value(rest),flip:sign*Math.sign(rest)<0};
+    });
+    const rising=cases.filter(x=>x.remaining>0).length;
+    const falling=cases.filter(x=>x.remaining<0).length;
+    const flips=cases.filter(x=>x.flip).length;
+    const flat=cases.length-rising-falling;
+    // Most adverse omission for the original direction. Keep ties explicit.
+    const stress=sign>0?Math.min(...cases.map(x=>x.remaining)):
+      sign<0?Math.max(...cases.map(x=>x.remaining)):null;
+    const leaders=cases.filter(x=>x.remaining===stress);
+    const base=cases[0].remaining;
+    return {cases,rising,falling,flat,flips,stress,leaders,base,balance:base===0?0:-base};
+  }
+
+  // Parse the displayed decimal, including a pasted thousands separator.
+  // Bound both the input and output so the eighth decimal stays exact.
+  function trialNext(check,raw){
+    if(!check||typeof raw!=='string')return null;
+    const s=raw.trim().replace(/^−/,'-').replaceAll('，',',');
+    if(!/^[+-]?(?:(?:\d{1,7}|\d{1,3}(?:,\d{3}){1,2})(?:\.\d{0,8})?|\.\d{1,8})$/.test(s))return null;
+    const [whole,frac='']=s.replace(/^[+-]/,'').replaceAll(',','').split('.');
+    if(whole.length>7)return null;
+    const input=(s.startsWith('-')?-1:1)*Number(whole+frac.padEnd(8,'0'));
+    const result=units(check.base)+input;
+    if(!Number.isSafeInteger(result)||Math.abs(result)>2**52)return null;
+    return {input:value(input||0),net:value(result)};
+  }
+
   function facts(asset,sheet,index){
     const {days}=sheet, row=days[index];
     if(!row?.date) return null;
     const prof=profile(sheet,row), d=row.delta;
-    const f={asset,row,scope:prof.scope,usable:false,run:0,prior:0,driver:null,window:[],roll:null,comparison:null,warning:''};
+    const f={asset,row,scope:prof.scope,usable:false,run:0,prior:0,driver:null,window:[],roll:null,comparison:null,dayCheck:null,warning:''};
     if(!finite(d) || !index){
       f.warning=index?'当天没有独立净变化，未用持仓差代算。':'这是首笔持仓记录，未将初始持仓计作当日增持。';
       return f;
@@ -222,6 +257,7 @@
     if(trailing.length>=7){
       f.window=trailing.slice(0,7).reverse();
       f.net=total(f.window);
+      f.dayCheck=inspectDays(f.window);
       f.positive=f.window.filter(r=>r.delta>0).length;
       f.negative=f.window.filter(r=>r.delta<0).length;
       if(trailing.length>=8){
@@ -314,6 +350,19 @@
     return start+'其中一只产品'+single+'，'+others+'在前七天'+net(d.from)+'，最近七天'+net(d.to)+'。';
   }
 
+  function omissionSummary(f){
+    const c=f.dayCheck;
+    if(!c)return '';
+    const counts=[[c.rising,'净增持'],[c.falling,'净减持'],[c.flat,'持平']]
+      .filter(([n])=>n).map(([n,label])=>n+' 次'+label).join('、');
+    if(!f.net)return '逐日剔除后，剩余六日合计有 '+counts+'。';
+    const one=c.leaders[0], date=relativeDay(one.row,f.row);
+    if(c.flat||c.leaders.length!==1)return '逐日剔除后，剩余六日合计有 '+counts+'。';
+    if(c.flips===1)return '只有剔除'+date+'，剩余六日才会转为'+net(c.stress)+'。';
+    if(c.flips>1)return '逐日剔除后，有 '+c.flips+' 次转为净'+side(-f.net)+'。剔除'+date+'后净'+side(-f.net)+'最多，合计 '+num(c.stress)+' 枚。';
+    return date+'的净'+side(f.net)+'量最大，达到 '+num(one.row.delta)+' 枚。即使剔除这一天，其余六日仍'+net(c.stress)+'。';
+  }
+
   function report(asset,sheet,index){
     const f=facts(asset,sheet,index);
     if(!f) return null;
@@ -364,9 +413,10 @@
     const paragraphs=[lead,detailLine].filter(Boolean);
     const comparisonLine=contrast(f.comparison);
     const productLine=productSummary(f.comparison);
-    const text=[header,title,...paragraphs,[comparisonLine,productLine].filter(Boolean).join('\n'),f.warning].filter(Boolean).join('\n\n');
-    return {f,header,title,paragraphs,comparisonLine,productLine,text};
+    const omissionLine=omissionSummary(f);
+    const text=[header,title,...paragraphs,omissionLine,[comparisonLine,productLine].filter(Boolean).join('\n'),f.warning].filter(Boolean).join('\n\n');
+    return {f,header,title,paragraphs,omissionLine,comparisonLine,productLine,text};
   }
 
-  return {facts,report,selectProducts};
+  return {facts,report,selectProducts,trialNext};
 });

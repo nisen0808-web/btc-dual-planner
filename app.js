@@ -718,6 +718,7 @@ document.addEventListener('click',e=>{
  switch(action){
   default:panelEvents(action,v,i);break;
   case 'copyBrief':case 'copyBriefs':copyDaily(action==='copyBriefs');break;
+  case 'nextFlow':updateTrial(el,v);break;
   case 'periodFilter':filterPeriod(el,v);break;
   case 'home':e.preventDefault();moveTo(latest(),0,true);break;
   case 'page':
@@ -791,7 +792,9 @@ document.addEventListener('change',e=>{
   case 'pSelect':changePage(+v);break
  }
 });
-document.addEventListener('input',e=>{if(e.target.id==='search'){
+document.addEventListener('input',e=>{
+ if(e.target.id==='nextFlowValue')return updateTrial(e.target);
+ if(e.target.id==='search'){
  query=e.target.value;$('#fundrows').innerHTML=tableContent();$('#numFunds').textContent='共 '+fundList().length+' 只基金 · 点击查看走势'
 }});
 document.addEventListener('keydown',e=>{
@@ -969,17 +972,66 @@ async function copyDaily(both){
   $('.dailyText').select()
  }
 }
-function dailyCheck(f){
+function trialLabel(n){
+ return n===0?'七日持平':'七日净'+(n>0?'增持 ':'减持 ')+digits(Math.abs(n),2,8)+' 枚';
+}
+function updateTrial(el,preset){
+ const root=el.closest('.nextFlow');
+ if(!root||!current?.date)return;
+ const c=window.ETF_DAILY.facts(asset,db[asset],current.index)?.dayCheck;
+ if(!c)return;
+ const field=root.querySelector('input'),out=root.querySelector('output');
+ const values={zero:0,same:current.delta,balance:c.balance};
+ if(Object.hasOwn(values,preset))field.value=digits(values[preset],0,8).replaceAll(',','').replace('−','-');
+ if(preset==='sign'){
+   const s=field.value.trim();
+   field.value=/^[-−]/.test(s)?s.slice(1):'-'+s.replace(/^\+/,'');
+   field.focus();
+ }
+ const trial=window.ETF_DAILY.trialNext(c,field.value);
+ const empty=!field.value.trim();
+ field.setAttribute('aria-invalid',String(!trial&&!empty));
+ out.className=trial?cl(trial.net):'';
+ out.textContent=trial?trialLabel(trial.net):empty?'请输入假设的日变':'请输入数字，整数最多 7 位，小数最多 8 位';
+}
+function nextFlowBox(f){
+ const c=f.dayCheck,first=c.cases[0].row;
+ const btn=(key,name)=>'<button type="button" data-do="nextFlow" data-v="'+key+'">'+name+'</button>';
+ return '<section class="nextFlow" aria-label="下一交易日试算"><h3>下一交易日试算 · '+f.asset+'</h3>'+
+  '<p>移出 '+esc(first.date)+' 的 '+digits(first.delta,2,8,true)+' 枚后，余下六日合计 '+digits(c.base,2,8,true)+' 枚。</p>'+
+  '<div class="flowTarget">七日持平所需日变 <b>'+digits(c.balance,2,8,true)+' 枚</b></div>'+
+  '<label for="nextFlowValue">假设下一交易日净变化（枚）</label>'+
+  '<div class="flowField"><input id="nextFlowValue" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" value="0" aria-describedby="trialRules">'+
+  btn('sign','切换正负')+'</div><div class="flowPresets">'+btn('zero','零变化')+btn('same','沿用当日')+btn('balance','恰好持平')+'</div>'+
+  '<output for="nextFlowValue" class="'+cl(c.base)+'" aria-live="polite">'+trialLabel(c.base)+'</output>'+
+  '<p id="trialRules">正数为增持，负数为减持。假设披露范围不变，试算值不写入日报。</p></section>';
+}
+function dayOmissions(f,rowLabel){
+ const c=f.dayCheck;
+ const high=Math.max(...c.cases.map(x=>Math.abs(x.row.delta)),1e-8);
+ const qty=n=>digits(n,2,n&&Math.abs(n)<.01?8:2,true);
+ const rows=c.cases.map(x=>{
+   const d=x.row.delta;
+   const flag=x.flip?'转向':x.remaining===0&&f.net?'持平':'';
+   return '<tr'+(flag?' class="dayTurn"':'')+'><th scope="row">'+esc(rowLabel(x.row))+'</th>'+
+    '<td class="'+cl(d)+'"><div class="dayBar"><i aria-hidden="true" style="width:'+(50*Math.abs(d)/high)+'%"></i><span>'+qty(d)+'</span></div></td>'+
+    '<td class="'+cl(x.remaining)+'">'+(flag?'<small>'+flag+'</small>':'')+qty(x.remaining)+'</td></tr>';
+ }).join('');
+ return '<h3>每次剔除一个交易日 · '+f.asset+'</h3>'+
+  '<table class="dayOmissions" aria-label="逐日剔除后的六日净变化"><thead><tr><th scope="col">日期 · 列</th><th scope="col">当日净变化</th><th scope="col">其余六日合计</th></tr></thead><tbody>'+
+   rows+'</tbody></table><p>每次只剔除左侧一天。六日合计与原七日合计一正一负时标为转向。先按原始精度计算，再四舍五入。</p>';
+}
+function dailyCheck(f,omissionLine){
  const line=(label,n)=>'<div><span>'+label+'</span><b class="'+cl(n)+'">'+digits(n,2,n&&Math.abs(n)<.01?8:2,true)+'</b></div>';
  const rows=f.window;
- if(!rows.length)return '';
+ if(!rows.length||!f.dayCheck)return '';
  const prior=f.roll;
  const rowLabel=r=>(r.date.slice(0,4)===f.row.date.slice(0,4)?r.date.slice(5):r.date).replaceAll('-','/')+' · '+r.col;
  const explanation=prior?line('截至上一交易日',prior.previous)+line('移出 '+rowLabel(prior.out),prior.out.delta)+line('计入 '+rowLabel(f.row),f.row.delta)+line('截至所选日',f.net):line('截至所选日',f.net);
- return '<details class="dailyCheck"><summary>核对七日变化'+(prior?' · 与上一交易日比较':'')+'</summary><div class="dailyAudit">'+
-    '<div><h3>七个交易日的净变化 · '+f.asset+'</h3><div class="dailyRows">'+rows.map(r=>line(rowLabel(r),r.delta)).join('')+'</div></div>'+
-    '<div><h3>七日合计 · '+f.asset+'</h3><div class="dailyMath">'+explanation+'</div>'+
-    '<p>'+(prior?'两个七日有六天重合。用上一交易日的七日合计减去移出日的净变化，再加上所选日的净变化。':'此前不足七个可比交易日。')+'按原始精度求和，显示时取舍小数。</p></div></div></details>';
+ return '<p class="dayFinding">'+esc(omissionLine)+'</p><details class="dailyCheck dayCheck"><summary>核对七日变化 · 逐日剔除与下期试算</summary>'+
+    '<div class="dailyAudit dayLayout"><div>'+dayOmissions(f,rowLabel)+'</div>'+nextFlowBox(f)+'</div>'+
+    '<div class="dayRoll"><h3>七日合计'+(prior?' · 与上一交易日比较':'')+'</h3><div class="dailyMath">'+explanation+'</div>'+
+    '<p>'+(prior?'两个七日有六天重合。上一交易日的七日合计减去移出日的净变化，再加上所选日的净变化。':'此前不足七个可比交易日。')+'按原始精度求和，显示时取舍小数。</p></div></details>';
 }
 function periodFilters(c){
  if(!c.breakdown)return '';
@@ -1058,13 +1110,13 @@ function periodAudit(f,line,productLine){
 function dailyCard(){
  const notes=dailyNotes(asset,current);
  if(!notes)return '';
- const {one:{title,paragraphs,f,comparisonLine,productLine},both}=notes;
+ const {one:{title,paragraphs,f,omissionLine,comparisonLine,productLine},both}=notes;
  const meta=asset+' · '+f.row.date+' · '+f.scope+' · '+f.row.col+' 列';
  const copy=button('copyBrief','复制日报','copy','plain micro');
  const twin=both?button('copyBriefs','复制双币日报','','plain micro'):'';
  return '<section class="panel dailyCard" aria-label="现货 ETF 日报"><div class="dailyMeta"><div><b>现货 ETF 日报</b><span>'+esc(meta)+'</span></div><div class="dailyButtons">'+copy+twin+'</div></div>'+
   '<h2>'+esc(title)+'</h2><div class="dailyBody">'+paragraphs.map(s=>'<p>'+esc(s)+'</p>').join('')+'</div>'+
-  (f.warning?'<p class="dailyCaution">'+esc(f.warning)+'</p>':'')+dailyCheck(f)+periodAudit(f,comparisonLine,productLine)+'</section>'
+  (f.warning?'<p class="dailyCaution">'+esc(f.warning)+'</p>':'')+dailyCheck(f,omissionLine)+periodAudit(f,comparisonLine,productLine)+'</section>'
 }
 function overview(){
  const live=inlineLayout?.view===panelPref(),p=live?inlineLayout:panelPref();

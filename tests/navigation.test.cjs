@@ -578,3 +578,27 @@ function productDetails(){
  current=dateSet('2026-03-20')[0];assert.doesNotMatch(dailyCard(),/periodDistribution|periodFilters|periodFigures/);
 }
 test('产品筛选、逐只核对、恢复、切换币种及双币复制互不干扰',()=>run(productDetails));
+
+function dayTrial(){
+ initState();asset='BTC';current=dateSet('2026-12-16')[0];
+ const text=dailyNotes(asset,current).both;
+ const card=dailyCard();
+ assert.match(card,/19,633.1960856/);assert.match(card,/4,416.25/);
+ assert.equal((card.match(/class="dayBar"/g)||[]).length,7);
+ const out={},field={value:'0',focus(){},setAttribute(k,v){this[k]=v}};
+ const el={closest:()=>({querySelector:s=>s==='input'?field:out})};
+ updateTrial(el,'balance');assert.equal(field.value,'19633.1960856');assert.equal(out.textContent,'七日持平');
+ updateTrial(el,'sign');assert.match(out.textContent,/净减持 39,266.3921712/);
+ updateTrial(el,'same');assert.equal(field.value,'-5889.5225756');
+ field.value='25000';updateTrial(el);assert.match(out.textContent,/净增持 5,366.8039144/);
+ assert.equal(dailyNotes(asset,current).both,text);
+ field.value='1e4';updateTrial(el);assert.equal(field['aria-invalid'],'true');assert.doesNotMatch(out.textContent,/净增持/);
+ updateTrial(el,'zero');assert.equal(field['aria-invalid'],'false');assert.match(out.textContent,/净减持 19,633.1960856/);
+ asset='ETH';current=dateSet('2026-12-16')[0];
+ updateTrial(el,'balance');assert.equal(field.value,'22919.58776226');assert.equal(out.textContent,'七日持平');
+ assert.match(dailyCard(),/22,919.58776226/);assert.equal(dailyNotes(asset,current).both,text);
+ asset='BTC';current=dateSet('2025-06-23')[0];
+ assert.doesNotMatch(dailyCard(),/nextFlowValue|dayOmissions/);
+ current=dateSet('2025-07-01')[0];assert.match(dailyCard(),/nextFlowValue/);
+}
+test('试算预设、正负切换和错误恢复不污染复制正文，不跨越断点',()=>run(dayTrial));

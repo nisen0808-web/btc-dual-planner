@@ -1693,3 +1693,38 @@ dialog.rvModal{width:46rem}
  .periodCheck tr{grid-template-columns:1fr}
  .periodCheck td{display:flex;align-items:baseline;justify-content:space-between;font-size:.79rem}
 }
+
+/* Seven-day product counts and locally filtered attribution */
+.periodBlock .periodFigures{margin-top:3px;color:#243f55;font-weight:550}
+.periodDistribution{flex:0 0 100%;display:grid;grid-template-columns:repeat(3,auto);justify-content:space-between;gap:6px 4px;border-top:1px solid #eef1f5;margin-top:5px;padding:7px 0 2px}
+.periodDistribution>div{grid-column:1/-1;display:flex;overflow:hidden;border-radius:5px;background:#cfd8e1;height:6px}
+.periodDistribution i:first-child{background:#108469}
+.periodDistribution i:nth-child(2){background:#da586b}
+.periodDistribution span{font-size:.81rem}
+.periodDistribution span:first-child b{color:#00785e}
+.periodDistribution span:nth-child(2) b{color:#b72d47}
+.periodFilters{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:10px 0}
+.periodFilters button,.periodFilters select{border-radius:7px;min-height:33px;border:1px solid #d7e2ea;background:white;color:#34546d;padding:5px 10px;font:inherit;cursor:pointer}
+.periodFilters b{font-variant-numeric:tabular-nums;font-size:.88rem;margin-left:3px}
+.periodFilters button[aria-pressed=true]{background:#235779;color:white;border-color:#235779}
+.periodFilters button:not(:disabled):hover,.periodFilters select:hover{border-color:var(--main)}
+.periodFilters button:disabled{color:#798995;background:transparent;cursor:default}
+.periodFilters select{margin-left:auto;max-width:100%}
+.periodFilters :focus-visible{outline:2px solid var(--main);outline-offset:2px}
+.periodResult th small{display:inline-block;margin-left:8px;color:#586e80;font-size:.74rem;font-weight:400}
+.dailyAudit.productDays{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;font-size:.85rem}
+.productDays .dailyRows{grid-template-columns:1fr}
+.productDays .dailyRows>div{background:white;color:#465a70}
+@media(max-width:780px){
+ .dailyAudit.productDays{grid-template-columns:1fr}
+ .periodFilters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+ .periodFilters select{grid-column:1/-1;width:100%}
+ .periodFilters button,.periodFilters select{min-height:39px;padding:6px;font-size:.82rem}
+ .periodDistribution span{font-size:.76rem}
+ .periodResult th small{float:right;margin:0 2px 0 6px}
+}
+@media(max-width:380px){
+ .periodDistribution span{font-size:.71rem}
+ .periodFilters button{font-size:.76rem;padding-inline:2px}
+ .periodFilters b{font-size:.8rem;margin:0}
+}

@@ -55,10 +55,11 @@ function overview(data, previousReadme) {
   lines.push('', '[BTC 逐日历史](history/BTC.md) · [ETH 逐日历史](history/ETH.md)', '', '## 现货 ETF 日报');
   for (const asset of assets) {
     const s = data[asset], day = s.days.at(-1);
-    const {title, paragraphs, comparisonLine, f} = daily.report(asset, s, s.days.length-1);
+    const {title, paragraphs, comparisonLine, productLine, f} = daily.report(asset, s, s.days.length-1);
     const url = home+'#asset='+asset+'&date='+day.date+'&col='+day.col+'&page=0';
     lines.push('', '### ['+asset+' · '+day.date+']('+url+')　'+title, '', f.scope+' · 原表 '+day.col+' 列', '', paragraphs.join('\n\n'));
     if (comparisonLine) lines.push('', '> '+comparisonLine);
+    if (productLine) lines.push('>', '> '+productLine);
     if (f.warning) lines.push('', '> '+f.warning);
   }
   lines.push('', '## 当日基金明细');

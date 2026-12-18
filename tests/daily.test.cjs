@@ -223,3 +223,83 @@ test('跨零、持平、缺列、极小基数、明细舍入差与同幅变动�
   back.days[4].date='2026-04-01';
   assert.equal(daily.facts('ETH',back,14).comparison,null);
 });
+
+test('产品按七日净额划分，增持只数、差额为正和少减持有独立分母',()=>{
+  const b=result('BTC','2026-12-16'),e=result('ETH','2026-12-16');
+  const readme=readFileSync(join(root,'README.md'),'utf8');
+  for(const [n,prev,now,add,cut] of [
+    [b,[3,8,1],[5,7,0,9,4,3,2],877.0223,-11372.1870856],
+    [e,[2,11,0],[3,9,1,7,3,3,2],157494.30234521,-177673.72446202]
+  ]){
+    const c=n.f.comparison,g=c.breakdown.groups;
+    assert.deepEqual([g.up.previous,g.down.previous,g.flat.previous],prev);
+    assert.deepEqual(['up','down','flat','better','less','turnUp','turnDown'].map(k=>g[k].rows.length),now);
+    assert.equal(g.up.to,add);assert.equal(g.down.to,cut);
+    assert.equal(ticks(add)+ticks(cut),ticks(c.after.net));
+    assert.ok(readme.includes(n.productLine)&&n.text.endsWith(n.productLine));
+  }
+  assert.match(b.productLine,/7\.71%/);assert.match(e.productLine,/99\.93%/);
+  assert.deepEqual(b.f.comparison.breakdown.groups.less.rows.map(p=>p.code).sort(),['BITB','HODL','IBIT','MSBT']);
+  assert.equal(e.f.comparison.breakdown.lead.code,'ETHA');
+  assert.equal(daily.selectProducts(e.f.comparison,'one-1').rest.to,88613.57788319);
+  assert.equal(daily.selectProducts(e.f.comparison,'one-0').rest.to,-177561.64761681);
+  for(const bad of ['__proto__','constructor','one-99','one-01','one--1','flat',''])assert.equal(daily.selectProducts(b.f.comparison,bad),null);
+  assert.equal(daily.selectProducts(result('BTC','2025-06-23').f.comparison),null);
+  assert.equal(result('ETH','2026-03-20').productLine,'');
+});
+
+test('遍历原表，所有分组及剔除任一产品后的合计均按八位小数核平',()=>{
+  for(const a of ['BTC','ETH']){
+    const s=db[a];
+    assert.equal(new Set(s.funds.map(p=>p.code)).size,s.funds.length);
+    for(let i=0;i<s.days.length;i++){
+      const n=daily.report(a,s,i),c=n.f.comparison;
+      if(!c?.breakdown){assert.equal(n.productLine,'');continue}
+      const g=c.breakdown.groups, source=s.days.slice(i-13,i+1);
+      const values=s.funds.map((p,j)=>{
+        if(!source.every(r=>Number.isFinite(r.p[j][0]))) return null;
+        const add=seq=>seq.reduce((v,r)=>v+ticks(r.p[j][1]),0);
+        return {code:p.code,a:add(source.slice(0,7)),b:add(source.slice(7))};
+      }).filter(Boolean);
+      const check={all:()=>true,up:v=>v.b>0,down:v=>v.b<0,flat:v=>!v.b,
+        better:v=>v.b>v.a,less:v=>v.a<v.b&&v.b<0,turnUp:v=>v.a<0&&v.b>0,turnDown:v=>v.a>0&&v.b<0};
+      const agg=(arr,k)=>arr.reduce((sum,v)=>sum+v[k],0);
+      const up=agg(values.filter(check.up),'b'), loss=-agg(values.filter(check.down),'b');
+      assert.equal(c.breakdown.offset,up&&loss?Math.min(up,loss)/Math.max(up,loss):null);
+      for(const [key,test] of Object.entries(check)){
+        const pick=values.filter(test);
+        assert.deepEqual(g[key].rows.map(p=>p.code).sort(),pick.map(v=>v.code).sort());
+        assert.equal(ticks(g[key].to),agg(pick,'b'));assert.equal(ticks(g[key].from),agg(pick,'a'));
+      }
+      for(const key of [...Object.keys(g),...c.products.map((_,j)=>'one-'+j)]){
+        const selected=daily.selectProducts(c,key);
+        if(!selected){assert.equal(g[key].rows.length,0);continue}
+        if(key.startsWith('one-'))assert.equal(selected.name,c.products[+key.slice(4)].code);
+        const rest=values.filter(v=>!selected.rows.some(p=>p.code===v.code));
+        assert.equal(rest.length,selected.rest?.count||0);
+        assert.equal(agg(rest,'a'),ticks(selected.rest?.from||0));
+        assert.equal(agg(rest,'b'),ticks(selected.rest?.to||0));
+        assert.equal(ticks(c.shift),ticks(selected.shift)+ticks(selected.rest?.shift||0));
+      }
+    }
+  }
+});
+
+test('小额、无单边、并列、精确抵消和接近百分之百均不误判',()=>{
+  const fixture=(x,y,z)=>{
+    const s={funds:['A','B','C'].map(code=>({code,region:'美国'})),days:Array.from({length:15},(_,i)=>{
+      const v=i===14?[x,y,z]:[0,0,0];
+      return {date:'2026-02-'+String(i+1).padStart(2,'0'),col:'X',total:300000,
+        p:v.map(n=>[100000,n]),delta:v.reduce((t,n)=>t+ticks(n),0)/1e8};
+    })};
+    return daily.report('BTC',s,14);
+  };
+  const zero=fixture(0,0,0);assert.doesNotMatch(zero.productLine,/%/);assert.equal(zero.f.comparison.breakdown.share,null);
+  const tie=fixture(1,1,-2);assert.equal(tie.f.comparison.breakdown.lead,null);assert.match(tie.productLine,/正好抵消/);
+  assert.doesNotMatch(fixture(1,0,0).productLine,/%/);
+  assert.doesNotMatch(fixture(-1,0,0).productLine,/%/);
+  assert.match(fixture(100,0.00000001,-70).productLine,/接近 100%/);
+  assert.match(fixture(0.00000001,-400,0).productLine,/不足 0.01%/);
+  assert.ok(result('BTC','2026-06-05').f.comparison.breakdown.groups.turnUp.rows.some(p=>p.code==='HODL'&&p.to===.009));
+  assert.ok(result('ETH','2025-01-06').f.comparison.breakdown.groups.turnDown.rows.some(p=>p.code==='ETHV'&&p.to===-.004));
+});

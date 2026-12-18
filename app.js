@@ -718,6 +718,7 @@ document.addEventListener('click',e=>{
  switch(action){
   default:panelEvents(action,v,i);break;
   case 'copyBrief':case 'copyBriefs':copyDaily(action==='copyBriefs');break;
+  case 'periodFilter':filterPeriod(el,v);break;
   case 'home':e.preventDefault();moveTo(latest(),0,true);break;
   case 'page':
   if(i===5&&page!==5){
@@ -778,6 +779,7 @@ document.addEventListener('click',e=>{
 document.addEventListener('change',e=>{
  const el=e.target,v=el.value;
  switch(el.id){
+  case 'periodProduct':filterPeriod(el,v);break;
   case 'decimals':panelEvents('decimals',v,+v);break;
 
   case 'yy':case 'mm':month=$('#yy').value+'-'+$('#mm').value.padStart(2,'0');month=[S().start.slice(0,7),month,S().end.slice(0,7)].sort()[1];calView();break;
@@ -979,39 +981,90 @@ function dailyCheck(f){
     '<div><h3>七日合计 · '+f.asset+'</h3><div class="dailyMath">'+explanation+'</div>'+
     '<p>'+(prior?'两个七日有六天重合。用上一交易日的七日合计减去移出日的净变化，再加上所选日的净变化。':'此前不足七个可比交易日。')+'按原始精度求和，显示时取舍小数。</p></div></div></details>';
 }
-function periodAudit(f,line){
+function periodFilters(c){
+ if(!c.breakdown)return '';
+ const buttons=Object.entries(c.breakdown.groups).map(([key,g])=>
+   '<button type="button" data-do="periodFilter" data-v="'+key+'" aria-pressed="'+(key==='all')+'"'+(!g.rows.length?' disabled':'')+'>'+
+   g.name+' <b>'+g.rows.length+'</b></button>').join('');
+ const options=c.products.map((p,i)=>'<option value="one-'+i+'">'+esc(p.code)+'</option>').join('');
+ return '<div class="periodFilters" role="group" aria-label="按近七日结果或转向筛选">'+buttons+
+   '<select id="periodProduct" aria-label="按产品查看十四天明细"><option value="all">逐只核对</option>'+options+'</select></div>';
+}
+function periodResult(f,key='all'){
+ const c=f.comparison, {before,after,driver,products}=c;
+ const picked=window.ETF_DAILY.selectProducts(c,key);
+ if(!picked&&key!=='all')return '';
+ const qty=n=>digits(n,2,n&&Math.abs(n)<.01?8:2,true);
+ const single=key.startsWith('one-');
+ const cell=(n,label)=>'<td data-label="'+label+'" class="'+cl(n)+'">'+qty(n)+'</td>';
+ const tr=(label,p,kind='',tag='')=>'<tr class="'+kind+'"><th scope="row">'+esc(label)+
+   (tag?'<small>'+tag+'</small>':'')+'</th>'+cell(p.from,'前七日')+cell(p.to,'近七日')+cell(p.shift,'差额')+'</tr>';
+ const total=tr('全部产品',{from:before.net,to:after.net,shift:c.shift},'periodTotal');
+ let subtotal='',rest='',audit='';
+ if(key==='all'){
+   if(driver)rest=tr('除 '+driver.top.code+' 外合计',driver,'periodRest');
+ }else{
+   subtotal=tr(picked.name+(single?'':' · '+picked.rows.length+' 只合计'),picked,'periodLead');
+   if(picked.rest)rest=tr(single?'除 '+picked.name+' 外合计':'其余 '+picked.rest.count+' 只合计',picked.rest,'periodRest');
+ }
+ if(single){
+   const j=db[f.asset].funds.findIndex(p=>p.code===picked.name);
+   const days=(label,part)=>'<div><h3>'+label+' · '+esc(picked.name)+'</h3><div class="dailyRows">'+part.days.map(r=>{
+     const n=r.p[j][1];
+     return '<div><span>'+esc(r.date)+' · '+esc(r.col)+'</span><b class="'+cl(n)+'">'+digits(n,2,8,true)+'</b></div>';
+   }).join('')+'</div></div>';
+   audit='<div class="dailyAudit productDays">'+days('前七日',before)+days('近七日',after)+'</div>';
+ }
+ const tag=p=>p.from<0&&p.to>0?'由减转增':p.from>0&&p.to<0?'由增转减':p.from<p.to&&p.to<0?'减持量减少':
+   p.from===0&&p.to!==0?(p.to>0?'由平转增':'由平转减'):p.to===0&&p.from!==0?'转为持平':'';
+ const rows=single?'':(picked?.rows||[]).map(p=>tr(p.code,p,key==='all'&&p===driver?.top?'periodLead':'',tag(p))).join('');
+ return '<table aria-label="'+f.asset+' 两段净变化，单位为枚"><thead><tr><th scope="col">净变化 · '+f.asset+'</th>'+
+   '<th scope="col">前七日</th><th scope="col">近七日</th><th scope="col">差额</th></tr></thead>'+
+   '<tbody>'+total+subtotal+rest+rows+'</tbody></table>'+audit;
+}
+function filterPeriod(el,key){
+ const root=el.closest('.periodCheck');
+ if(!root||!current?.date)return;
+ const f=window.ETF_DAILY.facts(asset,db[asset],current.index);
+ if(!f?.comparison?.breakdown)return;
+ const html=periodResult(f,key);
+ if(!html)return;
+ for(const b of root.querySelectorAll('[data-do="periodFilter"]'))b.setAttribute('aria-pressed',String(b.dataset.v===key));
+ root.querySelector('#periodProduct').value=key.startsWith('one-')?key:'all';
+ root.querySelector('.periodResult').innerHTML=html;
+}
+function periodAudit(f,line,productLine){
  const c=f.comparison;
  if(!c)return '';
- const {before,after,shift,driver,products,reason}=c;
- const qty=n=>digits(n,2,n&&Math.abs(n)<.01?8:2,true);
+ const {before,after,products,reason,breakdown}=c;
  const range=p=>p.days[0].date+' 至 '+p.days[6].date;
  const tag=(label,p)=>'<div><b>'+label+'</b><span>'+esc(range(p))+'</span>'+
-   '<span>净增持 '+p.positive+' 天 · 净减持 '+p.negative+' 天'+(p.flat?' · 持平 '+p.flat+' 天':'')+'</span></div>';
- const cell=(n,label)=>'<td data-label="'+label+'" class="'+cl(n)+'">'+qty(n)+'</td>';
- const tr=(label,p,kind='')=>'<tr class="'+kind+'"><th scope="row">'+esc(label)+'</th>'+
-   cell(p.from,'前七日')+cell(p.to,'近七日')+cell(p.shift,'差额')+'</tr>';
- const total=tr('全部产品',{from:before.net,to:after.net,shift},'periodTotal');
- const rest=driver?tr('除 '+driver.top.code+' 外合计',driver,'periodRest'):'';
- const rows=products.map(p=>tr(p.code,p,p===driver?.top?'periodLead':'')).join('');
+   '<span>净增持 '+p.positive+' 天 · 净减持 '+p.negative+' 天'+(p.flat?' · 持平 '+p.flat+' 天':'')+'</span>'+
+   (breakdown?distribution(p===before):'')+'</div>';
+ function distribution(previous){
+   const gs=['up','down','flat'].map(k=>breakdown.groups[k]);
+   const size=g=>previous?g.previous:g.rows.length;
+   return '<div class="periodDistribution">'+gs.map(g=>'<span>'+g.name+' <b>'+size(g)+'</b> 只</span>').join('')+
+     '<div aria-hidden="true">'+gs.map(g=>'<i style="flex:'+size(g)+'"></i>').join('')+'</div></div>';
+ }
  return '<div class="periodBlock"><p>'+esc(line)+'</p>'+
+   (productLine?'<p class="periodFigures">'+esc(productLine)+'</p>':'')+
    '<details class="dailyCheck periodCheck"><summary>对比前后七个交易日'+(reason?' · 查看区间':' · 查看 '+products.length+' 只产品')+'</summary>'+
    '<div class="periodRanges">'+tag('前七日',before)+tag('近七日',after)+'</div>'+
-   '<p class="periodHint">两段没有重合。差额等于近七日减去前七日，正数也可能是减持量减少。'+
-   (reason?esc(reason):'产品按差额绝对值排序。')+'</p>'+
-   '<table aria-label="'+f.asset+' 两段净变化，单位为枚"><thead><tr><th scope="col">净变化 · '+f.asset+'</th>'+
-   '<th scope="col">前七日</th><th scope="col">近七日</th><th scope="col">差额</th></tr></thead>'+
-   '<tbody>'+total+rest+rows+'</tbody></table></details></div>';
+   '<p class="periodHint">差额等于近七日减去前七日，正数也可能是减持量减少。'+
+   (reason?esc(reason):'每只产品先合计七天，仅零计为持平。筛选只影响下表，复制时保留完整日报。')+'</p>'+
+   periodFilters(c)+'<div class="periodResult" aria-live="polite">'+periodResult(f)+'</div></details></div>';
 }
 function dailyCard(){
  const notes=dailyNotes(asset,current);
  if(!notes)return '';
- const {one:{title,paragraphs,f,comparisonLine},both}=notes;
+ const {one:{title,paragraphs,f,comparisonLine,productLine},both}=notes;
  const meta=asset+' · '+f.row.date+' · '+f.scope+' · '+f.row.col+' 列';
  const copy=button('copyBrief','复制日报','copy','plain micro');
  const twin=both?button('copyBriefs','复制双币日报','','plain micro'):'';
  return '<section class="panel dailyCard" aria-label="现货 ETF 日报"><div class="dailyMeta"><div><b>现货 ETF 日报</b><span>'+esc(meta)+'</span></div><div class="dailyButtons">'+copy+twin+'</div></div>'+
   '<h2>'+esc(title)+'</h2><div class="dailyBody">'+paragraphs.map(s=>'<p>'+esc(s)+'</p>').join('')+'</div>'+
-  (f.warning?'<p class="dailyCaution">'+esc(f.warning)+'</p>':'')+dailyCheck(f)+periodAudit(f,comparisonLine)+'</section>'
+  (f.warning?'<p class="dailyCaution">'+esc(f.warning)+'</p>':'')+dailyCheck(f)+periodAudit(f,comparisonLine,productLine)+'</section>'
 }
 function overview(){
  const live=inlineLayout?.view===panelPref(),p=live?inlineLayout:panelPref();

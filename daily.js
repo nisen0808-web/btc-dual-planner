@@ -60,6 +60,72 @@
       share:Math.abs(group/gross), regions:[...p.regions].map(([name,v])=>({name,delta:value(v)}))};
   }
 
+  // Classify once per product, after summing each independent seven-day
+  // period. A positive difference alone does not imply a positive net.
+  const tests={
+    all:['全部',()=>true],
+    up:['净增持',p=>p.to>0],
+    down:['净减持',p=>p.to<0],
+    flat:['持平',p=>p.to===0],
+    better:['差额为正',p=>p.shift>0],
+    less:['减持量减少',p=>p.from<p.to && p.to<0],
+    turnUp:['由减转增',p=>p.from<0 && p.to>0],
+    turnDown:['由增转减',p=>p.from>0 && p.to<0]
+  };
+  function groupTotals(rows){
+    const sum=key=>rows.reduce((n,p)=>n+units(p[key]),0);
+    const from=sum('from'), to=sum('to');
+    return {from:value(from),to:value(to),shift:value(to-from)};
+  }
+  function productGroups(products){
+    const groups={};
+    for(const [key,[name,match]] of Object.entries(tests)){
+      const rows=products.filter(match);
+      groups[key]={name,rows,...groupTotals(rows)};
+    }
+    const {up,down,flat}=groups;
+    for(const [group,sign] of [[up,1],[down,-1],[flat,0]]){
+      group.previous=products.filter(p=>Math.sign(p.from)===sign).length;
+    }
+    const gain=units(up.to), loss=-units(down.to);
+    const max=up.rows.reduce((v,p)=>Math.max(v,units(p.to)),0);
+    const leaders=up.rows.filter(p=>units(p.to)===max);
+    // Show shares of net additions only. No division by a portfolio net.
+    const lead=leaders.length===1?leaders[0]:null;
+    const share=lead?max/gain:null;
+    const offset=gain && loss ? Math.min(gain,loss)/Math.max(gain,loss) : null;
+    return {groups,lead,share,offset};
+  }
+
+  function selectProducts(c,key='all'){
+    if(!c?.breakdown) return null;
+    const {products,breakdown:{groups}}=c;
+    let picked=Object.hasOwn(groups,key)?groups[key]:null;
+    if(!picked && /^one-(0|[1-9]\d*)$/.test(key)){
+      const p=products[Number(key.slice(4))];
+      if(p) picked={name:p.code,rows:[p],...groupTotals([p])};
+    }
+    if(!picked?.rows?.length) return null;
+    const others=products.filter(p=>!picked.rows.includes(p));
+    return {...picked,rest:others.length?{count:others.length,...groupTotals(others)}:null};
+  }
+
+  function productSummary(c){
+    if(!c?.breakdown) return '';
+    const {groups:{up,down,flat},share,offset}=c.breakdown;
+    const parts=[];
+    const concentrated=up.rows.length>1 && share>=.8;
+    for(const g of [up,down]){
+      if(!g.rows.length) continue;
+      parts.push(g.rows.length+' 只产品'+(g.rows.length>1?'合计':'')+g.name+' '+num(g.to)+' 枚');
+      if(g===up && concentrated) parts.push('其中一只就占了 '+percent(share));
+    }
+    if(flat.rows.length) parts.push(flat.rows.length+' 只持平');
+    if(!concentrated && offset && offset<1) parts.push((up.to<-down.to?'增持量抵消了减持量的 ':'减持量抵消了增持量的 ')+percent(offset));
+    else if(offset===1) parts.push('增减正好抵消');
+    return '近七日，'+parts.join('，')+'。';
+  }
+
   // Both periods use the sheet's daily changes. Never infer a missing value
   // from balances or substitute zero for a product that joins mid-period.
   function comparePeriods(sheet, earlier, recent){
@@ -70,7 +136,7 @@
     const before=period(earlier), after=period(recent);
     const difference=(a,b)=>value(units(b)-units(a));
     const shift=difference(before.net,after.net);
-    const result={before,after,shift,products:[],reason:'',driver:null};
+    const result={before,after,shift,products:[],reason:'',driver:null,breakdown:null};
     const rows=earlier.concat(recent), products=[];
     for(const [i,fund] of sheet.funds.entries()){
       const cells=rows.map(row=>row.p[i]);
@@ -90,6 +156,7 @@
       return result;
     }
     result.products=products.sort((a,b)=>Math.abs(b.shift)-Math.abs(a.shift));
+    result.breakdown=productGroups(result.products);
     const top=products[0];
     if(products.length>1 && shift && Math.sign(top.shift)===Math.sign(shift) &&
        Math.abs(top.shift)>Math.abs(shift) && Math.abs(top.shift)>Math.abs(products[1].shift)){
@@ -296,9 +363,10 @@
     }
     const paragraphs=[lead,detailLine].filter(Boolean);
     const comparisonLine=contrast(f.comparison);
-    const text=[header,title,...paragraphs,comparisonLine,f.warning].filter(Boolean).join('\n\n');
-    return {f,header,title,paragraphs,comparisonLine,text};
+    const productLine=productSummary(f.comparison);
+    const text=[header,title,...paragraphs,[comparisonLine,productLine].filter(Boolean).join('\n'),f.warning].filter(Boolean).join('\n\n');
+    return {f,header,title,paragraphs,comparisonLine,productLine,text};
   }
 
-  return {facts,report};
+  return {facts,report,selectProducts};
 });

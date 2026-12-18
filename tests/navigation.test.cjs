@@ -555,3 +555,26 @@ test('日报按钮实际调用复制，权限受限时保留完整可选正文',
   if(env)Object.defineProperty(global,'navigator',env);else delete global.navigator;
  }
 });
+
+function productDetails(){
+ initState();asset='BTC';current=dateSet('2026-12-16')[0];
+ const both=dailyNotes(asset,current).both;
+ const f=ETF_DAILY.facts(asset,db[asset],current.index);
+ const less=periodResult(f,'less');
+ assert.match(less,/减持量减少 · 4 只合计/);assert.match(less,/其余 8 只合计/);assert.match(less,/−6,614.27/);
+ assert.doesNotMatch(less,/FBTC|EZBC/);assert.equal(periodResult(f,'flat'),'');
+ assert.equal(periodResult(f,'one-88'),'');
+ const root={querySelectorAll:()=>[],querySelector:s=>s==='#periodProduct'?select:box};
+ const select={value:'all'},box={innerHTML:''},node={closest:()=>root};
+ filterPeriod(node,'one-0');assert.equal(select.value,'one-0');
+ assert.match(box.innerHTML,/除 IBIT 外合计/);assert.match(box.innerHTML,/2026-12-16 · BRC/);
+ assert.equal(box.innerHTML.match(/2026-\d\d-\d\d · /g).length,14);
+ filterPeriod(node,'turnUp');assert.equal(select.value,'all');assert.match(box.innerHTML,/由减转增 · 3 只合计/);
+ assert.equal(dailyNotes(asset,current).both,both);
+ asset='ETH';current=dateSet('2026-12-16')[0];filterPeriod(node,'one-1');
+ assert.match(box.innerHTML,/除 FETH 外合计/);assert.match(box.innerHTML,/\+88,613.58/);
+ assert.match(box.innerHTML,/2026-12-16 · I/);
+ assert.match(dailyCard(),/99\.93%/);assert.match(both,/7\.71%/);assert.match(both,/99\.93%/);
+ current=dateSet('2026-03-20')[0];assert.doesNotMatch(dailyCard(),/periodDistribution|periodFilters|periodFigures/);
+}
+test('产品筛选、逐只核对、恢复、切换币种及双币复制互不干扰',()=>run(productDetails));

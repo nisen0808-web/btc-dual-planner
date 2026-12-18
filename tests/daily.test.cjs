@@ -120,3 +120,106 @@ test('细小差额不可归因，回补比例按显示口径判断，七日含�
   assert.equal(flat.f.net,1);
   assert.equal(result('BTC','2024-05-31').f.usable,true);
 });
+
+test('七日逐日滚动与两段独立比较分开，剔除单只后可核算其余产品',()=>{
+  const readme=readFileSync(join(root,'README.md'),'utf8');
+  for(const [a,before,after,code,from,to,left,right,pct,count] of [
+    ['BTC',-38279.5105,-10495.1647856,'IBIT',-37162.3003,-5860.871,-1117.2102,-4634.2937856,'72.58%',12],
+    ['ETH',-285396.43908373,-20179.42211681,'ETHA',-186173.4382,157382.2255,-99223.00088373,-177561.64761681,'92.93%',13]
+  ]){
+    const {f,text,comparisonLine}=result(a,'2026-12-16'), c=f.comparison;
+    assert.equal(c.before.net,before);assert.equal(c.after.net,after);
+    assert.notEqual(c.before.net,f.roll.previous);
+    assert.equal(c.products.length,count);
+    assert.deepEqual(c.driver.top,{code,from,to,shift:(ticks(to)-ticks(from))/1e8});
+    assert.equal(c.driver.from,left);assert.equal(c.driver.to,right);
+    assert.ok(text.includes(comparisonLine)&&comparisonLine.includes(pct)&&readme.includes(comparisonLine));
+    assert.ok(!text.includes(code));
+    assert.deepEqual([c.before.negative,c.after.negative],a==='BTC'?[5,5]:[7,4]);
+  }
+});
+
+test('所有可比历史日期都用相邻十四条原表日变，逐基金核平，不借未来数据',()=>{
+  for(const a of ['BTC','ETH']){
+    const s=db[a];
+    let total=0, full=0;
+    for(const [i,r] of s.days.entries()){
+      const report=daily.report(a,s,i), c=report.f.comparison;
+      if(!c){assert.equal(report.comparisonLine,'');continue}
+      total++;
+      const slice=s.days.slice(i-13,i+1);
+      assert.deepEqual([...c.before.days,...c.after.days],slice);
+      assert.equal(new Set(slice.map(x=>x.date)).size,14);
+      assert.equal(ticks(c.before.net),sum(slice.slice(0,7)));
+      assert.equal(ticks(c.after.net),sum(slice.slice(7)));
+      assert.equal(ticks(c.shift),sum(slice.slice(7))-sum(slice.slice(0,7)));
+      for(const p of [c.before,c.after]){
+        assert.equal(p.negative+p.positive+p.flat,7);
+        assert.equal(p.days.filter(x=>x.delta===0).length,p.flat);
+      }
+      if(c.reason){
+        assert.equal(c.driver,null);assert.equal(c.products.length,0);
+        assert.ok(s.funds.some((_,k)=>{
+          const count=slice.filter(x=>Number.isFinite(x.p[k][0])).length;
+          return count>0&&count<14;
+        }));
+        continue;
+      }
+      full++;
+      assert.equal(c.products.length,s.funds.filter((_,k)=>slice.every(x=>Number.isFinite(x.p[k][0]))).length);
+      let previous=Infinity;
+      for(const p of c.products){
+        const j=s.funds.findIndex(f=>f.code===p.code);
+        const v=slice.map(x=>ticks(x.p[j][1]));
+        const add=(x,y)=>x+y;
+        assert.equal(ticks(p.from),v.slice(0,7).reduce(add,0));
+        assert.equal(ticks(p.to),v.slice(7).reduce(add,0));
+        assert.equal(ticks(p.shift),ticks(p.to)-ticks(p.from));
+        assert.ok(Math.abs(p.shift)<=previous);previous=Math.abs(p.shift);
+      }
+      if(c.driver){
+        assert.equal(ticks(c.driver.shift),c.products.slice(1).reduce((n,p)=>n+ticks(p.shift),0));
+        assert.ok(c.driver.shift*c.shift<0);
+      }
+      if(i%101===0) assert.equal(daily.report(a,{...s,days:s.days.slice(0,i+1)},i).text,report.text);
+    }
+    assert.ok(total>500&&full>500&&total>full);
+  }
+});
+
+test('未标日期的列在正序与倒序均阻断比较。七日、滚动和十四日分别恢复',()=>{
+  const cut=result('BTC','2025-06-23').f;
+  assert.equal(cut.run,1);assert.equal(cut.window.length,0);assert.match(cut.warning,/AHP/);
+  assert.equal(result('BTC','2025-07-01').f.window.length,7);
+  assert.equal(result('BTC','2025-07-01').f.roll,null);
+  assert.ok(result('BTC','2025-07-02').f.roll);
+  assert.equal(result('BTC','2025-07-10').f.comparison,null);
+  assert.equal(result('BTC','2025-07-11').f.comparison.before.days[0].date,'2025-06-23');
+  const sheet={...db.ETH,loose:[{col:'J'}]};
+  const f=daily.facts('ETH',sheet,sheet.days.findIndex(r=>r.date==='2026-12-16'));
+  assert.equal(f.gap,'J');assert.equal(f.window.length,0);
+});
+
+test('跨零、持平、缺列、极小基数、明细舍入差与同幅变动不误报贡献',()=>{
+  const take=(old,now)=>{
+    const days=[null,...Array(7).fill(old),...Array(7).fill(now)].map((pair,i)=>({
+      date:'2026-03-'+String(i+1).padStart(2,'0'),col:'B',total:300,
+      p:[[100,pair?.[0]],[200,pair?.[1]]],delta:pair?(ticks(pair[0])+ticks(pair[1]))/1e8:null
+    }));
+    const s={days,funds:[{code:'A',region:'美国'},{code:'B',region:'美国'}]};
+    return {s,...daily.report('ETH',s,14)};
+  };
+  for(const [old,now] of [[[1,-1],[2,0]], [[-1,0],[2,0]], [[1,0],[0,0]], [[0,0],[0,0]],[[.00000001,0],[500,0]]]){
+    const {comparisonLine}=take(old,now);assert.doesNotMatch(comparisonLine,/%|NaN|Infinity/);
+  }
+  const {f,s}=take([-1,0],[1,2]);
+  assert.equal(f.comparison.driver,null);assert.equal(f.comparison.before.negative,7);
+  assert.equal(daily.facts('ETH',s,13).comparison,null);
+  s.days[3].p[0][1]+=.00000001;
+  assert.match(daily.facts('ETH',s,14).comparison.reason,/未完全核平/);
+  s.days[3].p[1][1]=null;
+  assert.equal(daily.facts('ETH',s,14).comparison,null);
+  const back=take([1,0],[1,0]).s;
+  back.days[4].date='2026-04-01';
+  assert.equal(daily.facts('ETH',back,14).comparison,null);
+});

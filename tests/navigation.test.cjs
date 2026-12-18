@@ -501,11 +501,23 @@ function reportSwitch(){
  asset='BTC';current=dateSet('2026-12-16')[0];
  const b=dailyNotes(asset,current);
  assert.match(dailyCard(),/复制双币日报/);assert.match(dailyCard(),/12\/07 · BQM/);
+ assert.match(dailyCard(),/与上一交易日比较/);
+ assert.match(dailyCard(),/2026-11-27 至 2026-12-07/);
+ assert.match(dailyCard(),/2026-12-08 至 2026-12-16/);
+ assert.match(dailyCard(),/查看 12 只产品/);
+ assert.match(dailyCard(),/除 IBIT 外合计/);assert.match(dailyCard(),/−3,517.08/);
+ assert.ok(!dailyCard().includes('DEFI'));
  asset='ETH';current=dateSet('2026-12-16')[0];
  assert.equal(b.both,dailyNotes(asset,current).both);assert.match(dailyCard(),/0.61%/);
+ assert.match(dailyCard(),/查看 13 只产品/);
+ assert.match(dailyCard(),/除 ETHA 外合计/);assert.match(dailyCard(),/−78,338.65/);
+ current=dateSet('2026-03-20')[0];
+ assert.match(dailyCard(),/只比较合计/);assert.doesNotMatch(dailyCard(),/外合计/);
  current=dateSet('2025-06-20')[0];
  assert.equal(dailyNotes(asset,current).both,null);assert.doesNotMatch(dailyCard(),/复制双币日报/);
  asset='BTC';
+ current=dateSet('2025-06-23')[0];
+ assert.match(dailyCard(),/AHP/);assert.doesNotMatch(dailyCard(),/periodCheck/);
  for(current of dateSet('2025-04-02')){
    assert.equal(dailyNotes(asset,current).both,null);assert.ok(dailyCard().includes(current.col+' 列'))
  }
@@ -534,6 +546,8 @@ test('日报按钮实际调用复制，权限受限时保留完整可选正文',
   assert.equal(attempts[1],attempts[2]);
   assert.equal(attempts[1],attempts[0]+'\n\n'+attempts[3]);
   assert.match(attempts[0],/5,911.94/);assert.match(attempts[3],/97.53%/);
+  assert.match(attempts[0],/72.58%/);assert.match(attempts[3],/92.93%/);
+  assert.doesNotMatch(attempts[1],/IBIT|ETHA|外合计/);
   assert.equal(fallback.length,1);assert.ok(selected);
   assert.ok(fallback[0].includes(attempts[1]));
  }finally{

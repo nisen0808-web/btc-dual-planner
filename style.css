@@ -1650,4 +1650,46 @@ dialog.rvModal{width:46rem}
 .dailyAudit p{font-size:.79rem;color:var(--sub);line-height:1.5;margin:7px 0 0}
 .dailyText{width:100%;font:inherit;line-height:1.75;height:min(48vh,440px);resize:vertical;padding:12px}
 @media(max-width:950px){.dailyAudit{grid-template-columns:1fr}.dailyCard{padding:16px}.dailyCard h2{font-size:1.14rem}}
-@media(max-width:660px){.dailyMeta>div{gap:4px 10px}.dailyMeta span{font-size:.75rem}.dailyCard{display:flex;flex-direction:column;gap:4px;padding:14px}.dailyMeta{display:contents}.dailyCard .dailyButtons{order:5;margin-top:6px}.dailyCard h2{margin:4px 0 1px;font-size:1.1rem}.dailyCheck{margin-top:2px}.dailyBody p{font-size:.93rem}.dailyRows{grid-template-columns:1fr}.dailyButtons .btn{min-height:34px}}
+@media(max-width:660px){.dailyMeta>div{gap:4px 10px}.dailyMeta span{font-size:.75rem}.dailyCard{display:flex;flex-direction:column;gap:4px;padding:14px}.dailyMeta{display:contents}.dailyCard .dailyButtons{margin:3px 0}.dailyCard h2{margin:4px 0 1px;font-size:1.1rem}.dailyCheck{margin-top:2px}.dailyBody p{font-size:.93rem}.dailyRows{grid-template-columns:1fr}.dailyButtons .btn{min-height:34px}}
+
+/* Adjacent, non-overlapping seven-session periods. */
+.periodBlock{margin:12px 0 2px;border-radius:9px;background:#f3f7fa;padding:12px 15px;color:#243f55}
+.periodBlock>p{font-size:.94rem;line-height:1.72;margin:0;overflow-wrap:anywhere;text-wrap:pretty}
+.periodCheck{margin-top:4px}
+.periodCheck summary:focus-visible,.dailyCheck summary:focus-visible{outline:2px solid var(--main);outline-offset:2px}
+.periodRanges{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:10px 0 8px}
+.periodRanges>div{display:flex;flex-wrap:wrap;align-items:baseline;gap:3px 12px;padding:10px 12px;background:white;border:1px solid #e1e9ef;border-radius:7px}
+.periodRanges b{font-weight:650}
+.periodRanges span{color:#465a70;line-height:1.6;font-variant-numeric:tabular-nums}
+.periodHint{color:#4a5d71;line-height:1.6;margin:8px 0}
+.periodCheck table{background:white;border-radius:7px;overflow:hidden;table-layout:fixed;font-variant-numeric:tabular-nums}
+.periodCheck :is(td,th){font-size:.84rem;line-height:1.4;padding:8px 12px;border-bottom:1px solid #edf1f4;white-space:normal;overflow-wrap:anywhere}
+.periodCheck th{color:#465a70;background:transparent;font-weight:550}
+.periodCheck thead{background:#e5edf3}
+.periodCheck td{font-weight:500;color:var(--ink)}
+.periodCheck .down{color:#b72d47}
+.periodCheck .up{color:#007961}
+.periodCheck .periodTotal>*,.periodCheck .periodLead>*{font-weight:700}
+.periodCheck .periodRest{background:#f6f9fc}
+.periodCheck .periodLead{box-shadow:inset 3px 0 0 var(--main)}
+.periodCheck tbody tr:hover{background:#edf3f8}
+@media(max-width:780px){
+ .periodRanges{grid-template-columns:1fr}
+ .periodBlock{padding:10px 12px;margin-top:6px}
+ .periodBlock>p{font-size:.91rem}
+ .periodCheck :is(th,td){padding-inline:6px;font-size:.8rem}
+}
+@media(max-width:600px){
+ .periodCheck :is(table,tbody){display:block;width:100%}
+ .periodCheck thead{position:absolute;overflow:hidden;width:1px;height:1px;clip-path:inset(50%)}
+ .periodCheck tr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding:8px 6px 10px;border-bottom:1px solid var(--border)}
+ .periodCheck :is(td,th){border:0;padding:1px 2px;text-align:left;font-size:clamp(.69rem,3.05vw,.82rem);letter-spacing:-.015em}
+ .periodCheck th{grid-column:1/-1;font-size:.81rem;font-weight:650}
+ .periodCheck td:before{display:block;content:attr(data-label);color:#5b6c80;font-weight:400;font-size:.72rem;line-height:1.7}
+ .periodCheck td:last-child{text-align:right}
+ .periodCheck td:nth-child(3){text-align:center}
+}
+@media(max-width:380px){
+ .periodCheck tr{grid-template-columns:1fr}
+ .periodCheck td{display:flex;align-items:baseline;justify-content:space-between;font-size:.79rem}
+}

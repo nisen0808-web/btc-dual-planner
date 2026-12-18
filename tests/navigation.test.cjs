@@ -75,6 +75,11 @@ function checks(){
  history.back();view(0,'ETH');
  manual('#asset=BTC&date=2025-04-02&col=ACJ');view(0,'BTC');assert.equal(current.col,'ACJ');
  manual('#asset=BTC&page=2&fund=10&date=2025-04-02&col=ACL');view(2,'BTC');assert.equal(current.col,'ACL');assert.equal(fundId,10);
+ // Saved ETH links must still select the original date when a newer pair is inserted at I.
+ manual('#asset=ETH&date=2026-12-16&col=I');view(0,'ETH');
+ assert.equal(current.date,'2026-12-16');assert.equal(current.total,4966132.7613366);
+ manual('#asset=ETH&date=2026-12-17&col=I');view(0,'ETH');
+ assert.equal(current.date,'2026-12-17');assert.equal(current.total,4989824.28471728);
  manual('#asset=BTC&date=undated&col=AHP');view(0,'BTC');assert.equal(current.col,'AHP');
  manual('#page=3&asset=ETH&funds=2,3&kind=area&period=week&metric=cumulative');view(3,'ETH');assert.deepEqual(labCfg.ids,[2,3]);assert.equal(labCfg.kind,'area');
  manual('#page=1&asset=ETH&from=2023-05-42&to=%22%3E%3Cscript%3E&filter=loose&sort=__proto__&p=-20');view(1,'ETH');
@@ -573,7 +578,7 @@ function productDetails(){
  assert.equal(dailyNotes(asset,current).both,both);
  asset='ETH';current=dateSet('2026-12-16')[0];filterPeriod(node,'one-1');
  assert.match(box.innerHTML,/除 FETH 外合计/);assert.match(box.innerHTML,/\+88,613.58/);
- assert.match(box.innerHTML,/2026-12-16 · I/);
+ assert.ok(box.innerHTML.includes('2026-12-16 · '+current.col));
  assert.match(dailyCard(),/99\.93%/);assert.match(both,/7\.71%/);assert.match(both,/99\.93%/);
  current=dateSet('2026-03-20')[0];assert.doesNotMatch(dailyCard(),/periodDistribution|periodFilters|periodFigures/);
 }

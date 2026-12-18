@@ -28,7 +28,11 @@ test('全部日报的有效日、移出日、连续变化与减持或增持明�
       const note=daily.report(a,s,i), {f,text,paragraphs}=note;
       assert.ok(text.includes(row.date)&&text.includes(' '+row.col+' 列'));
       assert.doesNotMatch(text,/undefined|NaN|Infinity|null|[<>$]|美元|贝莱德|富达|灰度|[；：]/u);
-      if(i===s.days.length-1) for(const p of paragraphs) assert.ok(readme.includes(p));
+      if(i===s.days.length-1){
+        for(const p of [...paragraphs,note.comparisonLine,note.productLine,note.omissionLine].filter(Boolean)){
+          assert.ok(readme.includes(p),a+' '+row.date+' '+p);
+        }
+      }
       if(f.window.length){
         const w=s.days.slice(i-6,i+1);
         assert.equal(new Set(w.map(day=>day.date)).size,7);
@@ -122,7 +126,6 @@ test('细小差额不可归因，回补比例按显示口径判断，七日含�
 });
 
 test('七日逐日滚动与两段独立比较分开，剔除单只后可核算其余产品',()=>{
-  const readme=readFileSync(join(root,'README.md'),'utf8');
   for(const [a,before,after,code,from,to,left,right,pct,count] of [
     ['BTC',-38279.5105,-10495.1647856,'IBIT',-37162.3003,-5860.871,-1117.2102,-4634.2937856,'72.58%',12],
     ['ETH',-285396.43908373,-20179.42211681,'ETHA',-186173.4382,157382.2255,-99223.00088373,-177561.64761681,'92.93%',13]
@@ -133,7 +136,7 @@ test('七日逐日滚动与两段独立比较分开，剔除单只后可核算�
     assert.equal(c.products.length,count);
     assert.deepEqual(c.driver.top,{code,from,to,shift:(ticks(to)-ticks(from))/1e8});
     assert.equal(c.driver.from,left);assert.equal(c.driver.to,right);
-    assert.ok(text.includes(comparisonLine)&&comparisonLine.includes(pct)&&readme.includes(comparisonLine));
+    assert.ok(text.includes(comparisonLine)&&comparisonLine.includes(pct));
     assert.ok(!text.includes(code));
     assert.deepEqual([c.before.negative,c.after.negative],a==='BTC'?[5,5]:[7,4]);
   }
@@ -196,7 +199,8 @@ test('未标日期的列在正序与倒序均阻断比较。七日、滚动和�
   assert.equal(result('BTC','2025-07-10').f.comparison,null);
   assert.equal(result('BTC','2025-07-11').f.comparison.before.days[0].date,'2025-06-23');
   const sheet={...db.ETH,loose:[{col:'J'}]};
-  const f=daily.facts('ETH',sheet,sheet.days.findIndex(r=>r.date==='2026-12-16'));
+  assert.equal(sheet.days.at(-1).col,'I');
+  const f=daily.facts('ETH',sheet,sheet.days.length-1);
   assert.equal(f.gap,'J');assert.equal(f.window.length,0);
 });
 
@@ -226,7 +230,6 @@ test('跨零、持平、缺列、极小基数、明细舍入差与同幅变动�
 
 test('产品按七日净额划分，增持只数、差额为正和少减持有独立分母',()=>{
   const b=result('BTC','2026-12-16'),e=result('ETH','2026-12-16');
-  const readme=readFileSync(join(root,'README.md'),'utf8');
   for(const [n,prev,now,add,cut] of [
     [b,[3,8,1],[5,7,0,9,4,3,2],877.0223,-11372.1870856],
     [e,[2,11,0],[3,9,1,7,3,3,2],157494.30234521,-177673.72446202]
@@ -236,7 +239,7 @@ test('产品按七日净额划分，增持只数、差额为正和少减持有�
     assert.deepEqual(['up','down','flat','better','less','turnUp','turnDown'].map(k=>g[k].rows.length),now);
     assert.equal(g.up.to,add);assert.equal(g.down.to,cut);
     assert.equal(ticks(add)+ticks(cut),ticks(c.after.net));
-    assert.ok(readme.includes(n.productLine)&&n.text.endsWith(n.productLine));
+    assert.ok(n.text.endsWith(n.productLine));
   }
   assert.match(b.productLine,/7\.71%/);assert.match(e.productLine,/99\.93%/);
   assert.deepEqual(b.f.comparison.breakdown.groups.less.rows.map(p=>p.code).sort(),['BITB','HODL','IBIT','MSBT']);
@@ -305,14 +308,13 @@ test('小额、无单边、并列、精确抵消和接近百分之百均不误�
 });
 
 test('逐日剔除与下一交易日滚动分开核算，持平值上下相差一亿分之一枚',()=>{
-  const md=readFileSync(join(root,'README.md'),'utf8');
   for(const [a,stress,balance,omit] of [['BTC',-4416.2494856,19633.1960856,'4,416.25'],['ETH',-1226.18281681,22919.58776226,'1,226.18']]){
     const n=result(a,'2026-12-16'),c=n.f.dayCheck;
     assert.equal(c.falling,7);assert.equal(c.flips,0);assert.equal(c.stress,stress);
     assert.equal(c.leaders[0].row.date,'2026-12-14');assert.equal(c.cases[0].row.date,'2026-12-08');
     assert.equal(c.balance,balance);assert.equal(c.base,-balance);
     assert.ok(n.omissionLine.includes(omit)&&n.omissionLine.includes('12月14日'));
-    assert.ok(md.includes(n.omissionLine)&&n.text.includes(n.omissionLine));
+    assert.ok(n.text.includes(n.omissionLine));
     for(const diff of [-1,0,1])assert.equal(daily.trialNext(c,((ticks(balance)+diff)/1e8).toFixed(8)).net,diff/1e8);
   }
   const prev=result('BTC','2026-12-15');
@@ -519,4 +521,12 @@ test('两张表按时间倒推每个有效区间，核实名次、并列和最�
       }
     }
   }
+});
+
+test('12月17日两只产品与其余产品的每日方向和期间净值',()=>{
+  const btc=result('BTC','2026-12-17'),eth=result('ETH','2026-12-17');
+  for(const x of ['IBIT 和 FBTC','23,005.27','91.39%','1,509.18','628.35','63.71%'])assert.ok(btc.text.includes(x),x);
+  for(const x of ['ETHA 和 ETHB','32,577.95','8,886.42','137,978.47','137,206.53','771.94'])assert.ok(eth.text.includes(x),x);
+  assert.match(eth.title,/六天净增持.*六天净减持/);
+  for(const n of [btc,eth])assert.doesNotMatch(n.text,/不再计入|刚移出/);
 });

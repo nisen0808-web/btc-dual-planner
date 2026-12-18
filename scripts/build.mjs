@@ -86,6 +86,17 @@ const market={marketHistory,initialQuote:{BTC,ETH,stamp,vendor,unit}};
 const json=value=>JSON.stringify(value).replaceAll('<','\\u003c').replaceAll('\u2028','\\u2028').replaceAll('\u2029','\\u2029');
 const body='window.ETF_BASE='+json(data)+';\nwindow.ETF_MARKET='+json(market)+';\n';
 const outputs={'data.js':body};
+// Preserve the generation timestamp on an unchanged rebuild, including --check.
+let last={};
+try{last=JSON.parse(read('release.json'))}catch{}
+const version=hash(body);
+const updated=last.version===version&&Number.isFinite(Date.parse(last.updated))?last.updated:new Date().toISOString();
+const sheets=Object.fromEntries(assets.map(a=>{
+ const {days}=data[a],r=days.at(-1);
+ return [a,{date:r.date,column:r.col,count:days.length,total:r.total,delta:r.delta,
+  held:r.p.filter(p=>p[0]!=null).length,complete:r.p.filter(p=>p[0]!=null&&p[1]!=null).length}];
+}));
+outputs['release.json']=JSON.stringify({version,updated,sheets},null,2)+'\n';
 for(const a of assets)metrics.enrich(a,data[a].days,data[a].funds);
 Object.assign(outputs,renderDocs(data,read('README.md')));
 

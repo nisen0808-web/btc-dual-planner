@@ -550,6 +550,21 @@
       percent:up&&down?100*Math.min(up,down)/Math.max(up,down):null};
   }
 
+  // One pass for the overview and historical sort. Tests compare every flag to facts().
+  function sevenCoverage(sheet){
+    let run=0,scope=null;
+    return sheet.days.map((r,i,days)=>{
+      if(!i||r.covered===false||!r.date||days[i-1]?.date===r.date||days[i+1]?.date===r.date){
+        run=0;scope=null;return false;
+      }
+      const p=profile(sheet,r);
+      if(!p.ok){run=0;scope=null;return false}
+      if(p.scope!==scope||r.date<=days[i-1].date||undatedBetween(sheet,days[i-1],r))run=0;
+      scope=p.scope;
+      return ++run>=7;
+    });
+  }
+
   function highlights(f){
     if(!f?.usable || !f.sample?.length)return [];
     const series=f.sample, today=f.row, d=today.delta, out=[];
@@ -573,8 +588,8 @@
   }
 
   function issuers(sheet,f,span=1){
-    if(!f?.usable || (span!==1 && span!==7))return null;
-    const rows=span===1 ? [f.row] : f.window;
+    if(!f?.usable || !Number.isInteger(span)||span<1||span>90)return null;
+    const rows=span===1?[f.row]:span===7?f.window:(f.sample||[]).slice(0,span).reverse();
     if(rows.length!==span)return null;
     const buckets=new Map();
     let counted=0;
@@ -608,5 +623,5 @@
     return {span,from:rows[0].date,to:f.row.date,net,counted,groups:ranked,offset:offset(ranked)};
   }
 
-  return {issuers,highlights,offset,facts,report,selectProducts,trialNext,benchmark,dayRank};
+  return {issuers,highlights,offset,sevenCoverage,facts,report,selectProducts,trialNext,benchmark,dayRank};
 });

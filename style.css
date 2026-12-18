@@ -2035,3 +2035,130 @@ dialog.orgDialog{width:34rem;max-width:calc(100vw - 20px)}
  .quickBalances>span:first-child{grid-column:1/-1;flex-direction:row;align-items:baseline;justify-content:space-between}
  .quickBalances b{font-size:.91rem}
 }
+
+/* Research and report views. Keep the same controls at all screen sizes. */
+:root{--sheet:#fff;--mist:#eef4f9;--selected:#1f5476;--line:#dbe6ef;--caution:#865012}
+.readerTools,.readerTabs,.readerModes,.readerHead,.readerDate,.readerSelector,.readerActions,.readerInfo,.signalLine,.readerLegend{display:flex;align-items:center;flex-wrap:wrap;gap:6px}
+.readerTools,.readerHead,.readerInfo{justify-content:space-between;gap:9px 14px}
+.readerTools{margin:14px 0 6px}
+.readerHead{margin:20px 0 15px}
+.readerHead strong{font-size:1.2rem;margin-right:auto}
+.readerDate{background:var(--sheet);padding:2px;border:1px solid var(--line);border-radius:9px}
+.readerDate input{color:var(--ink);background:var(--sheet);border:0;padding:6px;font:inherit;max-width:170px}
+.readerDate button{width:34px;font-size:1.2rem}
+.readerTabs,.readerSelector{padding:3px;background:var(--mist);border:1px solid var(--line);border-radius:10px;gap:3px}
+.readerSelector{display:flex;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin;width:max-content;max-width:100%}
+.readerTabs button,.readerSelector button,.readerModes button,.readerHead>button,.readerActions button,.zoomBtn,.receipt button{font-size:.85rem;border-radius:7px;min-height:36px;color:var(--main);font-weight:590;padding:4px 13px}
+.readerTabs button[aria-pressed=true],.readerSelector button[aria-pressed=true],.readerActions button:first-child{background:var(--selected);color:white}
+.readerTabs button:hover:not([aria-pressed=true]),.readerSelector button:hover:not([aria-pressed=true]){background:var(--sheet)}
+.readerModes button,.readerHead>button,.zoomBtn,.readerActions button,.receipt button{border:1px solid var(--line);background:var(--sheet)}
+.readerModes button:hover,.readerActions button:not(:first-child):hover,.zoomBtn:hover,.readerHead>button:hover{background:var(--mist)}
+.receipt{color:var(--sub);font-size:.79rem;margin:3px 0 12px;line-height:1.6}
+.receipt summary,.readerNotes summary{cursor:pointer;padding:5px 0}
+.receipt summary>span{display:inline-block;margin-right:12px}
+.receipt .checkBadge.ok{color:#08795b}
+.checkBadge.stale,.reportWarning,.checkBadge.unavailable{color:var(--caution)}
+.receiptRows{display:grid;grid-template-columns:1fr 1fr 1.4fr;background:var(--sheet);padding:13px 15px;gap:13px;border:1px solid var(--line);border-radius:10px}
+.receiptRows small{display:block;font-size:.79rem}
+.receiptRows b{color:var(--ink)}
+.receipt button{padding:2px 8px;font-size:.79rem}
+.signalLine{gap:5px 14px;color:var(--main);font-size:.81rem;line-height:1.55;margin:9px 0}
+.signalLine span{border-left:3px solid #82afca;padding-left:7px}
+.readerPanel{padding:clamp(14px,2vw,28px);margin-top:14px;overflow-wrap:anywhere}
+.readerInfo{margin:16px 0 4px}
+.readerPanel h2,.readerPanel h3,.readerGraph h3{margin:6px 0;line-height:1.55}
+.readerPanel h2{font-size:1.18rem}
+.readerPanel h3,.readerGraph h3{font-size:.97rem}
+.readerPanel p,.readerBlurb{line-height:1.7;font-size:.88rem;color:var(--sub);margin:7px 0 13px}
+.readerPanel .reportWarning{color:var(--caution);font-weight:550}
+.readerBlurb strong{color:var(--main)}
+.metricBand{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(212px,100%),1fr));border-radius:12px;border:1px solid var(--line);background:var(--line);overflow:hidden;gap:1px;margin:14px 0}
+.metricBand>div{display:flex;flex-direction:column;gap:5px;padding:16px 18px;background:var(--sheet);min-width:0}
+.metricBand small{color:var(--sub);line-height:1.45;font-size:.8rem}
+.metricBand b{font-size:clamp(1.1rem,1.62vw,1.55rem);font-weight:650;line-height:1.28}
+.readerGraph{border:1px solid var(--line);border-radius:12px;margin:14px 0 20px;background:var(--sheet);padding:14px 16px;min-width:0}
+.readerGraph>.between{flex-wrap:wrap;gap:6px}
+.chartScroll,.readerTable{overflow:auto;overscroll-behavior-inline:contain}
+.chartScroll svg{color:var(--sub);display:block;width:100%;min-width:600px;max-height:390px}
+.readerLegend{color:var(--sub);gap:7px 25px;font-size:.82rem;margin:8px 0}
+.readerLegend span:before{content:"";display:inline-block;border-radius:4px;width:19px;height:4px;vertical-align:middle;margin-right:7px;background:#3185d5}
+.readerLegend span+span:before{background:#d88a27}
+.readerNotes{margin:10px 0;border-top:1px solid var(--line);padding-top:7px;font-size:.88rem}
+.readerNotes summary{color:var(--main);font-weight:600;padding:10px 2px}
+.readerTable table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+.readerTable td,.readerTable th{padding:11px;text-align:right;font-size:.86rem;white-space:nowrap;border-bottom:1px solid var(--line)}
+.readerTable tr>:first-child{text-align:left}
+.peerRow button[data-do=firm],.orgItem button[data-do=firm]{color:var(--main);font-weight:650;text-decoration:underline;text-underline-offset:4px}
+.orgItem button[data-do=firm]{display:flex;justify-content:flex-start}
+.zoomBtn{font-size:.8rem;padding:3px 10px;min-height:32px}
+.graph-title{display:flex;align-items:center;gap:9px}
+body:has(.expandedPlot){overflow:hidden}
+.workTile:has(.expandedPlot),.workGrid:has(.expandedPlot),.panel:has(.expandedPlot){container-type:normal!important;contain:none!important;overflow:visible!important;transform:none!important;position:static!important}
+#main .expandedPlot{position:fixed!important;inset:0;z-index:9999;display:flex;flex-direction:column;width:100%!important;height:100dvh!important;max-height:none!important;margin:0!important;overflow:auto;background:var(--sheet);padding:max(env(safe-area-inset-top),15px) max(env(safe-area-inset-right),15px) max(env(safe-area-inset-bottom),15px) max(env(safe-area-inset-left),15px);border:0;border-radius:0}
+#main .expandedPlot .graph,#main .expandedPlot .chartScroll{height:auto!important;max-height:none!important;flex:1 0 200px}
+#main .expandedPlot .chartScroll svg{height:100%;max-height:none;min-width:600px}
+#main .expandedPlot .zoomBtn{min-height:41px}
+@media(max-width:780px){
+ .readerTabs button,.readerSelector button,.readerModes button,.readerActions button,.zoomBtn,.receipt button,.readerHead>button,.readerDate button{min-height:42px;padding-inline:10px}
+ .readerModes,.readerTabs,.readerActions,.readerSelector{gap:3px}
+ .readerHead{gap:6px}
+ .readerHead strong{font-size:1rem}
+ .readerSelector{width:100%}
+ .receiptRows{grid-template-columns:1fr;gap:8px}
+ .receipt summary{padding:7px 0}
+ .metricBand{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .metricBand>div{padding:12px}
+ .metricBand>div:last-child:nth-child(odd){grid-column:1/-1}
+ .metricBand b{font-size:clamp(.88rem,3.65vw,1.1rem)}
+ .readerGraph{padding:10px}
+ .readerPanel h2{font-size:1.05rem}
+ .readerHead .readerDate{margin-left:0}
+ .readerDate input{width:145px}
+ .readerTable td,.readerTable th{font-size:.82rem;padding:10px 8px}
+ .readerTable tr>*:first-child{position:sticky;left:0;background:var(--sheet)}
+ .readerPanel p,.readerBlurb{font-size:.84rem}
+ .readerActions button{font-size:.8rem}
+ .peerRow [data-do=firm]{min-height:37px}
+ .chartScroll svg{min-width:545px}
+}
+@media(max-width:520px){
+ .readerTools{gap:4px;margin-top:8px}
+ .readerTools .readerTabs{flex:1;flex-wrap:nowrap}
+ .readerTools .readerTabs button{flex:1;padding-inline:5px;font-size:.82rem}
+ .readerModes button{padding-inline:7px;font-size:.78rem}
+ .readerHead strong{flex:1}
+ .readerHead .readerDate{order:3;width:100%;justify-content:space-between}
+ .readerDate input{width:165px}
+ .readerGraph h3{font-size:.87rem}
+ .readerPanel .readerInfo .readerActions{width:100%}
+ .readerActions button{flex:1}
+ .chartScroll{scrollbar-width:thin}
+ .chartbox .graph-title{flex-wrap:wrap;gap:4px}
+}
+@media(max-width:350px){
+ .readerTools .readerTabs{flex-basis:100%}
+ .readerModes{margin-left:auto}
+ .metricBand{grid-template-columns:1fr}
+}
+/* Explicit dark palette. Charts and downloaded PNGs keep their original series colors. */
+html[data-night="1"]{color-scheme:dark;--bg:#0d1621;--ink:#e5edf6;--main:#a4d4ff;--sub:#b0c1d2;--soft:#99aabf;--sheet:#152333;--line:#30455a;--border:#30455a;--hover:#23374c;--mist:#1c3045;--selected:#285f8c;--caution:#ffcb87;--pos:#55d5ac;--neg:#ff899d}
+html[data-night="1"] body{background:var(--bg);color:var(--ink)}
+html[data-night="1"] :is(#top,#main .panel,.stat,.layoutBar,.layoutTabs,.quoteStrip,.dateBox,.ctrl,.field,dialog,dialog .body,.dailyCard,.orgPanel,.orgItem button,.cardTable,.tabletop,.labCard,.popup,.workTile td,.readerTable td,.statExample,.calPop,.seg .on,.viewTools .btn,.btn.plain,nav,.actions,.btn.soft,.dailyButtons .btn,.labControls,.chartScroll,.chartbox .graph,.graph,.tableScroll,.statfoot,.fundHead){background:var(--sheet)!important;border-color:var(--line)!important;color:var(--ink)}
+html[data-night="1"] :is(.metricBand>div,.readerGraph,.readerTable td,.readerTabs,.readerSelector,.readerActions button,.readerModes button,.readerDate,.readerDate input,.receiptRows,.zoomBtn){border-color:var(--line)}
+html[data-night="1"] :is(.seg,.layoutTabs button.selectedView,.dailyAudit,.dailyCheck,.countMode,.periodBlock,.orgItem>div,.stat .chip,.rankCheck,.briefAudit .flowTarget,.layoutTabs button:hover,.todayFocus span,.dateFallback,.peerHeader,.tabletop,.stat .label,.rangeGrid .intervalStat,.rangeGrid .intervalStat button,.rangeStat,.notice,.dailyCard .periods,.orgTop div,.periods,.quoteSource,.dailyAudit th,.orgItem summary,.labTabs,.labPresets,.labStat,.peerRow:hover,th,tbody tr:hover td){background:var(--mist)!important;border-color:var(--line)!important;color:var(--ink)}
+html[data-night="1"] :is(.readerTable,.readerGraph,.chartbox,.orgPanel,.dailyCard,.peerCompare,.quickBalances,.quoteStrip,.layoutBar,dialog .body,#top,.titleRow,.workTile,.histFilters,.cardTable,.stat) :is(h1,h2,h3,h4,p,small,.label,.number,.unit,.orgCaption,.orgFoot,.dateBtn,.ny,.key,.watchLine,.orgLine>span,.orgLine b,.cashSmall,.legend,.statfoot,.muted,button:not(.primary):not([aria-pressed=true]),.dailyMeta span,.dailyMeta b,.rankCheck summary,.briefAudit summary,.orgTop b){color:var(--ink)}
+html[data-night="1"] :is(.readerBlurb,.readerPanel p,.readerNotes p,.receipt,.metricBand small,.readerLegend,.dailyMeta span,.dailyMeta .watchMode span,.orgOffset,.cashSmall,.peerRow small,.basisControls small,.signalLine){color:var(--sub)}
+html[data-night="1"] :is(.up,.checkBadge.ok,.orgPanel .up,.dailyCard .up,.quickBalances .up,.readerTable .up,.metricBand .up,.stat .up){color:var(--pos)!important}
+html[data-night="1"] :is(.down,.orgPanel .down,.dailyCard .down,.quickBalances .down,.readerTable .down,.metricBand .down,.stat .down){color:var(--neg)!important}
+html[data-night="1"] :is(.orgTop button[aria-pressed=true],.seg .on,.dailyButtons [data-do=reportPNG],#nav button.active,.readerActions button:first-child){color:white!important;background:var(--selected)!important}
+html[data-night="1"] :is(.graph,.chartbox,.readerGraph,.chartScroll,.cmpPlot) svg text{fill:var(--sub)}
+html[data-night="1"] :is(.orgTrack,.orgTop [role=group]){background:#31475c}
+html[data-night="1"] :is(.readerGraph,.receipt,.readerTable,.orgPanel,.briefAudit,.workTile,.cardTable,.stat,.seg,.readerNotes,.orgItem,.peerRow,.quickBalances,.orgCaption,.orgFoot,.readerDate) *{border-color:var(--line)}
+
+.chartbox .chartActions{display:flex;align-items:center;flex-wrap:wrap;gap:6px}
+@media(max-width:740px){
+ .chartbox .chartActions button.btn{display:inline-flex;min-height:40px;padding-inline:7px}
+ .chartbox .chartFoot{display:flex;flex-wrap:wrap;align-items:center;gap:7px}
+ .readerTools .readerTabs{min-width:0}
+ .chartbox .panelHead{flex-wrap:wrap}
+}

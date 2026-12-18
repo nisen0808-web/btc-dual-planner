@@ -250,3 +250,14 @@ test('README 最新汇总及全部历史行与前端使用同一口径', () => {
     }
   }
 });
+
+test('发布清单与 BTC、ETH 实际日期、原列、完整度及金额相符',()=>{
+ const release=JSON.parse(read('release.json'));
+ assert.ok(Number.isFinite(Date.parse(release.updated)));
+ assert.ok(read('index.html').includes('-'+release.version+'"'));
+ for(const a of ['BTC','ETH']){
+  const r=db[a].days.at(-1);
+  assert.deepEqual(release.sheets[a],{date:r.date,column:r.col,count:db[a].days.length,total:r.total,delta:r.delta,
+   held:r.p.filter(([h])=>finite(h)).length,complete:r.p.filter(([h,d])=>finite(h)&&finite(d)).length});
+ }
+});

@@ -1,0 +1,24 @@
+{
+  "version": "e2435b5a61e3",
+  "updated": "2026-12-18T19:28:26Z",
+  "sheets": {
+    "BTC": {
+      "date": "2026-12-17",
+      "column": "BRE",
+      "count": 740,
+      "total": 1151779.243858,
+      "delta": -2137.5264564,
+      "held": 12,
+      "complete": 12
+    },
+    "ETH": {
+      "date": "2026-12-17",
+      "column": "I",
+      "count": 606,
+      "total": 4989824.28471728,
+      "delta": 23691.52338068,
+      "held": 13,
+      "complete": 13
+    }
+  }
+}

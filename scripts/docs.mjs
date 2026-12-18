@@ -1,5 +1,6 @@
 // Dated rows have already been enriched by metrics.js. Do not compute
 // rollups here — the dashboard and both Markdown views share those values.
+import daily from '../daily.js';
 const assets = ['BTC', 'ETH'];
 const home = 'https://nisen0808-web.github.io/btc-dual-planner/';
 const normal = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -51,7 +52,15 @@ function overview(data, previousReadme) {
   if (data.BTC.days.at(-1).covered === false) {
     lines.push('', '† 当日美国持仓未披露，BTC 合计仅含当天披露的地区。');
   }
-  lines.push('', '[BTC 逐日历史](history/BTC.md) · [ETH 逐日历史](history/ETH.md)', '', '## 当日基金明细');
+  lines.push('', '[BTC 逐日历史](history/BTC.md) · [ETH 逐日历史](history/ETH.md)', '', '## 现货 ETF 日报');
+  for (const asset of assets) {
+    const s = data[asset], day = s.days.at(-1);
+    const {title, paragraphs, f} = daily.report(asset, s, s.days.length-1);
+    const url = home+'#asset='+asset+'&date='+day.date+'&col='+day.col+'&page=0';
+    lines.push('', '### ['+asset+' · '+day.date+']('+url+')　'+title, '', f.scope+' · 原表 '+day.col+' 列', '', paragraphs.join('\n\n'));
+    if (f.warning) lines.push('', '> '+f.warning);
+  }
+  lines.push('', '## 当日基金明细');
   for (const asset of assets) lines.push('', fundDetails(asset, data[asset]));
   lines.push('', previousReadme.slice(marker.index));
   return lines.join('\n');

@@ -28,6 +28,7 @@ global.document={querySelector:()=>mount,querySelectorAll:()=>[],addEventListene
 global.localStorage={getItem(){return null},setItem(){}};
 require(join(root,'data.js'));
 global.ETF_METRICS=require(join(root,'metrics.js'));
+global.ETF_DAILY=require(join(root,'daily.js'));
 const raw=fs.readFileSync(join(root,'app.js'),'utf8');
 const js=raw.split('initState();render();')[0];
 function checks(){
@@ -494,3 +495,49 @@ function exactCash(){
 }
 test('双币金额核对与分享保留可比日、部分披露和各产品净额',()=>run(pairedAudit));
 test('九种范围的 10,836 笔当日估值及区间累计与独立十进制计算一致',()=>run(exactCash));
+
+function reportSwitch(){
+ initState();
+ asset='BTC';current=dateSet('2026-12-16')[0];
+ const b=dailyNotes(asset,current);
+ assert.match(dailyCard(),/复制双币日报/);assert.match(dailyCard(),/12\/07 · BQM/);
+ asset='ETH';current=dateSet('2026-12-16')[0];
+ assert.equal(b.both,dailyNotes(asset,current).both);assert.match(dailyCard(),/0.61%/);
+ current=dateSet('2025-06-20')[0];
+ assert.equal(dailyNotes(asset,current).both,null);assert.doesNotMatch(dailyCard(),/复制双币日报/);
+ asset='BTC';
+ for(current of dateSet('2025-04-02')){
+   assert.equal(dailyNotes(asset,current).both,null);assert.ok(dailyCard().includes(current.col+' 列'))
+ }
+ current=S().loose[0];assert.equal(dailyCard(),'');
+}
+test('日报跟随所选列，双币复制固定同日顺序且不借用邻日',()=>run(reportSwitch));
+
+test('日报按钮实际调用复制，权限受限时保留完整可选正文',async()=>{
+ const env=Object.getOwnPropertyDescriptor(global,'navigator');
+ const attempts=[],fallback=[];
+ let reject=false;
+ Object.defineProperty(global,'navigator',{configurable:true,value:{clipboard:{async writeText(s){
+  if(reject)throw new Error('clipboard unavailable');
+  attempts.push(s);
+ }}}});
+ const orig=document.querySelector;
+ let selected=false;
+ document.querySelector=()=>({...mount,select(){selected=true}});
+ try{
+  const task=require('node:vm').runInThisContext('(function(fallback,rejectNow){return '+js.replace(/^\(\(\)=>/,'(async()=>')+
+   "\nasset='BTC';current=dateSet('2026-12-16')[0];toast=()=>{};modal=(title,html)=>fallback.push(html);"+
+   "await copyDaily(false);await copyDaily(true);asset='ETH';current=dateSet('2026-12-16')[0];await copyDaily(true);"+
+   "await copyDaily(false);rejectNow();await copyDaily(true);current=dateSet('2025-06-20')[0];await copyDaily(true);})();})");
+  await task(fallback,()=>{reject=true});
+  assert.equal(attempts.length,4);
+  assert.equal(attempts[1],attempts[2]);
+  assert.equal(attempts[1],attempts[0]+'\n\n'+attempts[3]);
+  assert.match(attempts[0],/5,911.94/);assert.match(attempts[3],/97.53%/);
+  assert.equal(fallback.length,1);assert.ok(selected);
+  assert.ok(fallback[0].includes(attempts[1]));
+ }finally{
+  document.querySelector=orig;
+  if(env)Object.defineProperty(global,'navigator',env);else delete global.navigator;
+ }
+});

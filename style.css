@@ -1625,3 +1625,29 @@ dialog.rvModal{width:46rem}
  .duoControls .duoRight .duoTabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));width:100%}
  .duoControls .duoRight .duoTabs button{padding-inline:2px;min-height:33px}
 }
+
+/* Daily reading and seven-date arithmetic */
+.dailyCard{margin-bottom:16px;padding:19px 24px 15px;position:relative;overflow:hidden}
+.dailyMeta,.dailyMeta>div{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.dailyMeta{justify-content:space-between;row-gap:6px;margin-bottom:9px}
+.dailyMeta b{color:var(--main);font-size:.85rem;font-weight:650;display:flex;align-items:center;gap:8px}
+.dailyMeta b:before{content:"";width:3px;height:14px;background:currentColor;border-radius:2px}
+.dailyMeta span{color:var(--sub);font-size:.8rem}
+.dailyCard .dailyButtons{gap:6px}
+.dailyButtons .btn{border:1px solid var(--border);color:var(--main);font-size:.8rem;min-height:30px}
+.dailyCard h2{font-size:1.29rem;line-height:1.45;letter-spacing:.01em;margin:0 0 8px;text-wrap:pretty}
+.dailyBody p,.dailyCaution{font-size:.98rem;line-height:1.78;color:#303c51;margin:4px 0;max-width:86em;overflow-wrap:anywhere;text-wrap:pretty}
+.dailyCaution{font-size:.86rem;color:#925710}
+.dailyCheck{margin-top:9px;color:var(--main);font-size:.82rem}
+.dailyCheck>summary{cursor:pointer;width:fit-content;line-height:1.85;font-weight:600}
+.dailyAudit{display:grid;grid-template-columns:1.45fr 1fr;gap:20px;border-top:1px solid var(--border);margin-top:12px;padding:15px 0 6px}
+.dailyAudit h3{font-size:.9rem;color:var(--ink);margin:0 0 9px}
+.dailyRows,.dailyMath{display:grid;gap:5px 14px}
+.dailyRows{grid-template-columns:repeat(2,minmax(0,1fr))}
+.dailyRows>div,.dailyMath>div{background:#f6f8fb;color:var(--sub);border-radius:5px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:7px 10px;gap:5px}
+.dailyMath>div:last-child{background:var(--hover);color:var(--main);font-weight:600}
+.dailyAudit b{font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.dailyAudit p{font-size:.79rem;color:var(--sub);line-height:1.5;margin:7px 0 0}
+.dailyText{width:100%;font:inherit;line-height:1.75;height:min(48vh,440px);resize:vertical;padding:12px}
+@media(max-width:950px){.dailyAudit{grid-template-columns:1fr}.dailyCard{padding:16px}.dailyCard h2{font-size:1.14rem}}
+@media(max-width:660px){.dailyMeta>div{gap:4px 10px}.dailyMeta span{font-size:.75rem}.dailyCard{display:flex;flex-direction:column;gap:4px;padding:14px}.dailyMeta{display:contents}.dailyCard .dailyButtons{order:5;margin-top:6px}.dailyCard h2{margin:4px 0 1px;font-size:1.1rem}.dailyCheck{margin-top:2px}.dailyBody p{font-size:.93rem}.dailyRows{grid-template-columns:1fr}.dailyButtons .btn{min-height:34px}}

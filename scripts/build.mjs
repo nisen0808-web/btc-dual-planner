@@ -90,7 +90,7 @@ for(const a of assets)metrics.enrich(a,data[a].days,data[a].funds);
 Object.assign(outputs,renderDocs(data,read('README.md')));
 
 let html=read('index.html');
-for(const file of ['data.js','metrics.js','app.js','style.css']){
+for(const file of ['data.js','metrics.js','daily.js','app.js','style.css']){
   const version=(file==='data.js'?assets.map(a=>data[a].days.at(-1).date).sort().at(-1)+'-':'')+hash(outputs[file]??read(file));
   const pattern=new RegExp('((?:href|src)="'+file.replace('.','\\.')+')(?:\\?v=[^"]*)?"','g');
   check(html.match(pattern)?.length===1,'Missing or duplicate asset in index.html: '+file);

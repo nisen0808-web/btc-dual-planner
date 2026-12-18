@@ -1,0 +1,215 @@
+// New York day notes. Only the two source sheets are inputs, never market prices.
+(function(root, factory){
+  const api = factory();
+  if(typeof module === 'object' && module.exports) module.exports = api;
+  else root.ETF_DAILY = api;
+})(globalThis, function(){
+  'use strict';
+  const finite = Number.isFinite;
+  const units = n => Math.round(n * 1e8);
+  const value = u => u / 1e8;
+  const total = rows => value(rows.reduce((n, r) => n + units(r.delta), 0));
+  const side = n => n > 0 ? '增持' : '减持';
+  const amount = new Intl.NumberFormat('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+  const detail = new Intl.NumberFormat('en-US',{minimumFractionDigits:2,maximumFractionDigits:8});
+  function num(x){
+    const n = Math.abs(x);
+    return (n > 0 && n < .01 ? detail : amount).format(n);
+  }
+  function stamp(d, year=false){
+    return (year ? d.slice(0,4)+'年' : '') + Number(d.slice(5,7))+'月'+Number(d.slice(8))+'日';
+  }
+
+  // Check coverage from the raw holdings, including in the build-time view.
+  function profile(sheet, row){
+    const regions = new Map(), moves = [];
+    let missing = false, balances = 0;
+    row.p.forEach(([held,change],i)=>{
+      if(!finite(held)){
+        if(finite(change) && change !== 0) missing = true;
+        return;
+      }
+      balances += units(held);
+      const {region,code} = sheet.funds[i];
+      if(!regions.has(region)) regions.set(region,0);
+      if(!finite(change)){missing = true;return}
+      regions.set(region,regions.get(region)+units(change));
+      if(change !== 0) moves.push({code,change});
+    });
+    // Ignore only sub-micro-unit discrepancies from 8-decimal source rounding.
+    const gap = [...regions.values()].reduce((sum,v)=>sum+v,0)-units(row.delta);
+    const ok = !missing && finite(row.total) && finite(row.delta) && regions.size>0 &&
+      Math.abs(gap)<100 && Math.abs(balances-units(row.total))<100;
+    return {ok, moves, regions, scope:[...regions.keys()].sort().join('、')};
+  }
+
+  function drivers(p, delta){
+    if(!p.ok || !delta) return null;
+    const same = p.moves.filter(x=>Math.sign(x.change)===Math.sign(delta))
+      .sort((a,b)=>Math.abs(b.change)-Math.abs(a.change));
+    if(!same.length) return null;
+    const gross = same.reduce((v,f)=>v+units(f.change),0);
+    const top = same.slice(0,Math.abs(units(same[0].change)/gross)>=.8?1:2);
+    const group = top.reduce((v,f)=>v+units(f.change),0);
+    const others = p.moves.filter(f=>!top.includes(f)).reduce((v,f)=>v+units(f.change),0);
+    return {top, count:same.length, gross:value(gross), group:value(group), rest:value(others),
+      share:Math.abs(group/gross), regions:[...p.regions].map(([name,v])=>({name,delta:value(v)}))};
+  }
+
+  function facts(asset,sheet,index){
+    const {days}=sheet, row=days[index];
+    if(!row?.date) return null;
+    const prof=profile(sheet,row), d=row.delta;
+    const f={asset,row,scope:prof.scope,usable:false,run:0,prior:0,driver:null,window:[],roll:null,warning:''};
+    if(!finite(d) || !index){
+      f.warning=index?'当天没有独立净变化，未用持仓差代算。':'这是首笔持仓记录，未将初始持仓计作当日增持。';
+      return f;
+    }
+    // Each historical report uses the selected column and no later values.
+    const duplicate = i => days[i].date === days[i-1]?.date || days[i].date === days[i+1]?.date;
+    if(duplicate(index)) f.warning='同日有多列记录，仅列所选原表列的数值。';
+    else if(row.covered===false) f.warning='当天美国持仓缺失，仅列已披露地区的汇总。';
+    else if(!prof.ok) f.warning='产品明细不完整或与汇总不一致，按原表汇总列示。';
+    if(f.warning) return f;
+    f.usable=true;
+    f.driver=drivers(prof,d);
+
+    const trailing=[];
+    let inStreak=!!d;
+    for(let i=index;i>0 && (trailing.length<8 || inStreak);i--){
+      const r=days[i];
+      const p=i===index?prof:profile(sheet,r);
+      if(duplicate(i)||r.covered===false||!p.ok||p.scope!==prof.scope){
+        if(inStreak) f.boundary=trailing.at(-1)?.date;
+        break;
+      }
+      trailing.push(r);
+      // Read consecutive changes in the current direction, then the opposite.
+      if(!inStreak) continue;
+      if(!f.prior && Math.sign(r.delta)===Math.sign(d)) f.run++;
+      else if(Math.sign(r.delta)===-Math.sign(d)) f.prior++;
+      else inStreak=false;
+    }
+    if(d){
+      f.runNet=total(trailing.slice(0,f.run));
+      f.priorNet=total(trailing.slice(f.run,f.run+f.prior));
+      if(f.prior) f.priorFrom=trailing[f.run+f.prior-1].date;
+    }
+    if(trailing.length>=7){
+      f.window=trailing.slice(0,7).reverse();
+      f.net=total(f.window);
+      f.positive=f.window.filter(r=>r.delta>0).length;
+      f.negative=f.window.filter(r=>r.delta<0).length;
+      if(trailing.length>=8){
+        const out=trailing[7];
+        f.roll={out,previous:total(trailing.slice(1,8)),shift:value(units(d)-units(out.delta))};
+      }
+    }else if(index>=7) f.warning='近七条记录有重复日期、披露不全、明细差异或地区变化，暂停七日比较。';
+    else f.warning='有效记录还不足七个交易日。';
+    if(f.boundary) f.warning+='连续变化只从 '+f.boundary+' 起计算，不跨越不可比的记录。';
+    return f;
+  }
+
+  const count = n => ['零','一','两','三','四','五','六','七','八','九','十'][n] || String(n);
+  const net = n => n===0 ? '净变化为零' : '净'+side(n)+' '+num(n)+' 枚';
+  function percent(r){
+    const x=Math.abs(r)*100;
+    if(x>0 && x<.01) return '不足 0.01%';
+    if(x<100 && x>=99.995) return '接近 100%';
+    return num(x)+'%';
+  }
+  function focus(f){
+    const g=f.driver, d=f.row.delta;
+    if(!g) return '';
+    const verb=side(d);
+    const names=g.top.length===1?'一只产品':'两只产品合计';
+    if(Math.sign(g.rest)===-Math.sign(d) && Math.abs(g.rest)>=.01){
+      return '其中'+names+'就'+verb+'了 '+num(g.group)+' 枚，其余产品合计反而'+net(g.rest)+'。';
+    }
+    if(g.regions.length===2 && g.regions.every(r=>r.delta*d>0)){
+      return g.regions.map(r=>r.name+'的产品'+net(r.delta)).join('，')+'。';
+    }
+    if(g.share>=.8 && Math.abs(g.gross)>=.01){
+      if(g.count===1) return '当天只有一只产品'+verb+'，共'+verb+' '+num(g.gross)+' 枚。';
+      if(g.count===g.top.length) return '当天只有两只产品'+verb+'，分别'+verb+' '+num(g.top[0].change)+' 枚和 '+num(g.top[1].change)+' 枚。';
+      return '当天有 '+g.count+' 只产品'+verb+'，其中'+percent(g.share)+' 的'+verb+'量集中在'+(g.top.length===1?'一只':'两只')+'产品上。';
+    }
+    return '当天有 '+g.count+' 只产品'+verb+'，其中'+verb+'最多的'+names+verb+' '+num(g.group)+' 枚。';
+  }
+  function rolling(f){
+    if(!f.roll) return '';
+    const {previous,out,shift}=f.roll, d=f.row.delta;
+    const before='上期七日'+net(previous)+'，本期'+net(f.net)+'。';
+    if(!shift) return before+'新计入和移出的两天净变化相同。';
+    const date=relativeDay(out,f.row);
+    const old=date+net(out.delta);
+    const comparable=previous*f.net>0, verb=side(previous);
+    const action=Math.abs(previous)>Math.abs(f.net)?'减少':'增加';
+    const change=comparable?'七日净'+verb+'量从 '+num(previous)+' 枚'+(action==='减少'?'降':'升')+'到 '+num(f.net)+' 枚。':before;
+    if(out.delta*d<0 && comparable && Math.abs(out.delta)>Math.abs(d)){
+      const share=percent(out.delta/shift);
+      return change+'但这次'+action+'的 '+num(shift)+' 枚中，有 '+share+' 是因为'+date+'净'+side(out.delta)+'的 '+num(out.delta)+' 枚不再计入，只有 '+num(d)+' 枚来自当天的'+side(d)+'。';
+    }
+    if(!out.delta) return change;
+    if(d*shift<0 || !d) return change+old+'，这笔数据不再计入，对七日合计的影响大于当天的变化。';
+    if(out.delta*d<0) return change+'除了当天的变化，'+date+'净'+side(out.delta)+'的 '+num(out.delta)+' 枚也不再计入。';
+    return change+'当天的净'+side(d)+'量比刚移出统计的'+date+(Math.abs(d)>Math.abs(out.delta)?'多':'少')+'了 '+num(shift)+' 枚。';
+  }
+
+  function relativeDay(r,end){
+    return stamp(r.date,r.date.slice(0,4)!==end.date.slice(0,4));
+  }
+
+  function report(asset,sheet,index){
+    const f=facts(asset,sheet,index);
+    if(!f) return null;
+    const {row,scope,run,prior,runNet,priorNet,driver,window:w}=f;
+    const d=row.delta, subject=asset+' 现货 ETF', n=finite(d)?net(d):'', date=stamp(row.date);
+    const header=row.date+'（纽约时间） · '+subject+(scope?' · '+scope:'')+' · 原表 '+row.col+' 列';
+    let title='', lead='', detailLine='';
+    if(!f.usable){
+      title=finite(d)?'所选列'+n:'当日没有可用的净变化数据';
+      lead='原表总持仓为 '+num(row.total)+' 枚。';
+    }else if(d===0){
+      title='当天持仓净变化为零';
+      lead=w.length?'最近七个交易日有 '+f.positive+' 天净增持、'+f.negative+' 天净减持，合计'+net(f.net)+'。':'原表总持仓为 '+num(row.total)+' 枚。';
+      detailLine=rolling(f);
+    }else{
+      const verb=side(d), opposite=d>0?'减持':'增持';
+      const reversal=run===1 && prior>=2, split=run>=2 && run<7 && w.length && prior>=7-run;
+      const current=date+'，'+subject+' '+n+'。';
+      const focusLine=focus(f);
+      if(reversal){
+        const small=Math.abs(d)<Math.abs(priorNet), left=value(units(priorNet)+units(d));
+        const what=d>0?'补回':'回吐';
+        const pct=percent(d/priorNet);
+        title=small?'转为'+verb+'，'+(Math.abs(d/priorNet)<.1?'只':'')+what+'了此前'+count(prior)+'天'+opposite+'量的 '+pct:
+          '一天的'+verb+'量'+(left?'超过':'抵消')+'了此前'+count(prior)+'天的全部'+opposite+'量';
+        const regions=driver?.regions;
+        const pair=regions?.length===2&&regions.every(r=>r.delta*d>0 && Math.abs(r.delta/d-.5)<.05);
+        lead=date+'，'+subject+' '+n+(pair?'，'+regions.map(r=>r.name).join('和')+'的产品各占约一半':'')+'。此前'+count(prior)+'个交易日合计'+net(priorNet)+'，'+
+          (small?'算上这一天，仍'+net(left)+'。':left?'一天就全部抵消，还多'+verb+'了 '+num(left)+' 枚。':'两者正好抵消。');
+        detailLine=rolling(f)||((w.length?'最近七个交易日合计'+net(f.net)+'。':'')+(!pair?focusLine:''));
+      }else if(split){
+        const front=total(w.slice(0,7-run)), start=run===6?'第一天':'前'+count(7-run)+'天', end=count(run);
+        const full=Math.abs(runNet)>=Math.abs(front);
+        title='连续'+end+'天'+verb+'，'+(full?(d>0?'补回':'抵消')+'了'+start+'的全部'+opposite:'七日合计仍是净'+opposite);
+        lead='最近七个交易日，'+start+net(front)+'，后'+end+'天'+net(runNet)+'，七天合计'+net(f.net)+'。';
+        if(f.roll && f.roll.previous*f.net>0 && Math.abs(f.net)>2*Math.abs(f.roll.previous) && f.roll.out.delta*d<0)
+          lead+='上一期七日只'+net(f.roll.previous)+'，这次除了当天的'+verb+'，'+relativeDay(f.roll.out,row)+'净'+opposite+'的 '+num(f.roll.out.delta)+' 枚也不再计入。';
+        detailLine=current+focusLine;
+      }else{
+        title=run>=2?'连续'+count(run)+'个交易日'+verb+'，合计'+net(runNet):
+          (prior?'由'+opposite+'转为'+verb+'，当天'+n:'当天'+n);
+        lead=current+focusLine;
+        if(w.length && run>=7) detailLine='最近七个交易日每天都在'+verb+'，共'+net(f.net)+'。当日'+verb+'量占其中的 '+percent(d/f.net)+'。';
+        else if(w.length) detailLine=rolling(f)||'最近七个交易日，净增持 '+f.positive+' 天，净减持 '+f.negative+' 天，合计'+net(f.net)+'。';
+      }
+    }
+    const paragraphs=[lead,detailLine].filter(Boolean);
+    const text=[header,title,...paragraphs,f.warning].filter(Boolean).join('\n\n');
+    return {f,header,title,paragraphs,text};
+  }
+
+  return {facts,report};
+});

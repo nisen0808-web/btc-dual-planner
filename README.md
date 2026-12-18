@@ -11,6 +11,24 @@
 
 [BTC 逐日历史](history/BTC.md) · [ETH 逐日历史](history/ETH.md)
 
+## 现货 ETF 日报
+
+### [BTC · 2026-12-16](https://nisen0808-web.github.io/btc-dual-planner/#asset=BTC&date=2026-12-16&col=BRC&page=0)　连续五天减持，抵消了前两天的全部增持
+
+美国 · 原表 BRC 列
+
+最近七个交易日，前两天净增持 12,540.67 枚，后五天净减持 23,035.83 枚，七天合计净减持 10,495.16 枚。上一期七日只净减持 341.75 枚，这次除了当天的减持，12月7日净增持的 4,263.89 枚也不再计入。
+
+12月16日，BTC 现货 ETF 净减持 5,889.52 枚。其中两只产品合计就减持了 5,911.94 枚，其余产品合计反而净增持 22.42 枚。
+
+### [ETH · 2026-12-16](https://nisen0808-web.github.io/btc-dual-planner/#asset=ETH&date=2026-12-16&col=I&page=0)　转为增持，只补回了此前三天减持量的 0.61%
+
+美国、香港 · 原表 I 列
+
+12月16日，ETH 现货 ETF 净增持 222.22 枚，美国和香港的产品各占约一半。此前三个交易日合计净减持 36,661.40 枚，算上这一天，仍净减持 36,439.17 枚。
+
+七日净减持量从 29,164.42 枚降到 20,179.42 枚。但这次减少的 8,985.00 枚中，有 97.53% 是因为12月7日净减持的 8,762.78 枚不再计入，只有 222.22 枚来自当天的增持。
+
 ## 当日基金明细
 
 <details>
@@ -56,6 +74,12 @@
 </details>
 
 ## BTC 与 ETH 对比
+
+总览页的「现货 ETF 日报」随币种和纽约日期更新。展开「核对七日变化」可查看每日原表列、移出的旧记录和新计入的当日记录。复制双币日报只取两张表的同一天。日期缺失或同日有多列时不自动配对。正文只讨论持仓枚数，不推断投资者动机或实际美元申赎金额。
+
+日报以原表每日净变化为准，取最近七个连续且可比的有效披露日。历史中有同日多列、地区变更、明细缺失或无法核平时，保留来源说明，暂不做受影响的比较。「近 7 条」指标按原列顺序计算，含重复日期时会单独提示。网页和本页共用 `daily.js`，每次构建都根据两张表重新生成这两段日报。
+
+### 选择对比范围
 
 [美国现货 ETF](https://nisen0808-web.github.io/btc-dual-planner/#page=4) · [原表汇总](https://nisen0808-web.github.io/btc-dual-planner/#page=4&scope=source) · [贝莱德](https://nisen0808-web.github.io/btc-dual-planner/#page=4&scope=blackrock) · [富达](https://nisen0808-web.github.io/btc-dual-planner/#page=4&scope=fidelity) · [灰度](https://nisen0808-web.github.io/btc-dual-planner/#page=4&scope=grayscale)
 

@@ -717,6 +717,7 @@ document.addEventListener('click',e=>{
  const action=el.dataset.do,v=el.dataset.v,i=+v;
  switch(action){
   default:panelEvents(action,v,i);break;
+  case 'copyBrief':case 'copyBriefs':copyDaily(action==='copyBriefs');break;
   case 'home':e.preventDefault();moveTo(latest(),0,true);break;
   case 'page':
   if(i===5&&page!==5){
@@ -946,9 +947,52 @@ function widgetBody(key){
  if(['heat','extremes','diverge'].includes(key))return insightWidget(key);
  return ({trend:()=>chartBox('持仓走势'),rank:dailyRank,shares:breakdown,calendar:monthWidget,watch:watchWidget,table:fundTable,compare:compareWidget,pair:pairWidget,flows:()=>extraPanel('flows'),regions:()=>extraPanel('regions')})[key]()
 }
+function dailyNotes(a,r){
+ if(!window.ETF_DAILY||!r?.date)return null;
+ const one=window.ETF_DAILY.report(a,db[a],r.index);
+ const other=a==='BTC'?'ETH':'BTC', match=db[other].lookup.get(r.date);
+ if(r.dup||match?.length!==1)return {one,both:null};
+ const next=window.ETF_DAILY.report(other,db[other],match[0].index);
+ return {one,both:(a==='BTC'?[one,next]:[next,one]).map(n=>n.text).join('\n\n')};
+}
+async function copyDaily(both){
+ const bundle=dailyNotes(asset,current);
+ const text=both?bundle?.both:bundle?.one.text;
+ if(!text){toast('该日期无法唯一配对，请分别查看两张表。');return}
+ try{
+  await navigator.clipboard.writeText(text);
+  toast(both?'已复制同日 BTC 和 ETH 日报。':'已复制这份日报。')
+ }catch{
+  modal('复制日报','<p class="explain">浏览器未能自动复制。可直接复制下面已选中的文字。</p><textarea class="field dailyText" aria-label="日报正文" readonly>'+esc(text)+'</textarea>');
+  $('.dailyText').select()
+ }
+}
+function dailyCheck(f){
+ const line=(label,n)=>'<div><span>'+label+'</span><b class="'+cl(n)+'">'+digits(n,2,n&&Math.abs(n)<.01?8:2,true)+'</b></div>';
+ const rows=f.window;
+ if(!rows.length)return '';
+ const prior=f.roll;
+ const rowLabel=r=>(r.date.slice(0,4)===f.row.date.slice(0,4)?r.date.slice(5):r.date).replaceAll('-','/')+' · '+r.col;
+ const explanation=prior?line('上期合计',prior.previous)+line('移出 '+rowLabel(prior.out),prior.out.delta)+line('计入 '+rowLabel(f.row),f.row.delta)+line('本期合计',f.net):line('本期合计',f.net);
+ return '<details class="dailyCheck"><summary>核对七日变化</summary><div class="dailyAudit">'+
+    '<div><h3>七个交易日的净变化 · '+f.asset+'</h3><div class="dailyRows">'+rows.map(r=>line(rowLabel(r),r.delta)).join('')+'</div></div>'+
+    '<div><h3>七日合计 · '+f.asset+'</h3><div class="dailyMath">'+explanation+'</div>'+
+    '<p>'+(prior?'上期合计减去移出日的净变化，再加上本期新计入的净变化。':'上期不足七个可比交易日。')+'按原始精度求和，显示时取舍小数。</p></div></div></details>';
+}
+function dailyCard(){
+ const notes=dailyNotes(asset,current);
+ if(!notes)return '';
+ const {one:{title,paragraphs,f},both}=notes;
+ const meta=asset+' · '+f.row.date+' · '+f.scope+' · '+f.row.col+' 列';
+ const copy=button('copyBrief','复制日报','copy','plain micro');
+ const twin=both?button('copyBriefs','复制双币日报','','plain micro'):'';
+ return '<section class="panel dailyCard" aria-label="现货 ETF 日报"><div class="dailyMeta"><div><b>现货 ETF 日报</b><span>'+esc(meta)+'</span></div><div class="dailyButtons">'+copy+twin+'</div></div>'+
+  '<h2>'+esc(title)+'</h2><div class="dailyBody">'+paragraphs.map(s=>'<p>'+esc(s)+'</p>').join('')+'</div>'+
+  (f.warning?'<p class="dailyCaution">'+esc(f.warning)+'</p>':'')+dailyCheck(f)+'</section>'
+}
 function overview(){
  const live=inlineLayout?.view===panelPref(),p=live?inlineLayout:panelPref();
- return (live?layoutTools():panelBar())+msg()+customStats()+`<div class="workGrid ${p.compact?'tight':''} ${live?'layoutEditing':''}">${p.items.map(({key,w,height},i)=>{
+ return (live?layoutTools():panelBar())+msg()+(live?'':dailyCard())+customStats()+`<div class="workGrid ${p.compact?'tight':''} ${live?'layoutEditing':''}">${p.items.map(({key,w,height},i)=>{
   let s=widgetBody(key);
   if(!['shares','table','trend'].includes(key))s=`<section class="panel">${s}</section>`;
   if(live)s=layoutTile(p.items[i],i)+s.replace('<section ','<section inert ');

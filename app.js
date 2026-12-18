@@ -98,6 +98,35 @@ function chartPadding(labels,width){
 }
 const githubHome='https://nisen0808-web.github.io/btc-dual-planner/';
 function onPages(){return location.hostname==='nisen0808-web.github.io'&&location.pathname.startsWith('/btc-dual-planner/')}
+const detailTargets=['','#historybox','#historybox','#labTable','#duoTable','#fxTable'];
+function canShareDetail(){return !!detailTargets[page]&&!(page===3&&labCfg?.custom)}
+function detailButton(){
+ return canShareDetail()?button('shareDetail','复制明细链接','copy','plain micro detailLink'):''
+}
+function detailURL(){
+ if(!canShareDetail())return '';
+ const h=new URLSearchParams(location.hash.slice(1));
+ h.set('view','table');
+ return githubHome+'#'+h.toString()
+}
+async function shareDetail(){
+ const url=detailURL();if(!url)return;
+ try{await navigator.clipboard.writeText(url);toast('已复制明细链接，打开后直接定位到当前表格。')}
+ catch{
+  modal('复制明细链接',`<p class="explain">链接保留当前筛选、排序和页码。只包含公开数据。</p><input class="field sharePath" aria-label="明细链接" readonly value="${esc(url)}">`);
+  $('.sharePath').select()
+ }
+}
+function landOnTable(){
+ if(!tableLanding||!canShareDetail())return;
+ const target=$(detailTargets[page]);if(!target)return;
+ // On reload the browser can replay a desktop scroll offset after first paint.
+ const align=()=>requestAnimationFrame(()=>{
+  if(target.isConnected&&tableLanding)target.scrollIntoView({block:'start'})
+ });
+ if(document.readyState==='complete')align();
+ else window.addEventListener('pageshow',align,{once:true})
+}
 function screenURL(){
  if(page===5)return githubHome+'#'+insightParams().toString();
  if(page===4)return githubHome+'#'+duoParams().toString();
@@ -311,7 +340,21 @@ let source=window.ETF_BASE,db=compute(source),asset='BTC',page=0,period=3,curren
 const S=()=>db[asset],series=()=>S().days,latest=()=>series().at(-1),dateSet=(s)=>S().lookup.get(s)||[],lastOn=(date)=>series().findLast(r=>r.date<=date),size=20;
 // Restore the same public view on first load, pasted links, Back and Forward.
 // Imported rows, custom labels and private panel settings never enter a URL.
-let activeRoute=null,activeHash='',reviewJump=false,historyEdges={};
+let activeRoute=null,activeHash='',reviewJump=false,historyEdges={},tableLanding=false;
+// URLs number pages from 1. The table clamps the index after filtering.
+function tableIndex(h){
+ const n=h.get('p');return /^[1-9]\d{0,4}$/.test(n)?Number(n)-1:0
+}
+function writeTable(h,index,descending,by='date',filter='all'){
+ if(index>0)h.set('p',index+1);
+ if(!descending)h.set('order','asc');
+ if(by!=='date')h.set('by',by);
+ if(filter!=='all')h.set('filter',filter)
+}
+function setHistoryFilter(value){
+ filter=value;
+ if(filter==='loose'){hfrom=hto='';historyEdges={}}
+}
 function readHistoryFilters(h){
  const validDate=d=>/^\d{4}-\d\d-\d\d$/.test(d)&&d>=S().start&&d<=S().end&&Number.isFinite(+dt(d))&&iso(dt(d))===d;
  if(validDate(h.get('from')))hfrom=h.get('from');
@@ -319,10 +362,10 @@ function readHistoryFilters(h){
  historyEdges=readEdges(hfrom,hto,h.get('fromCol'),h.get('toCol'));
  const validFilters=['all','inc','dec','flat','checks'];
  if(S().loose.length)validFilters.push('loose');
- if(validFilters.includes(h.get('filter')))filter=h.get('filter');
+ if(validFilters.includes(h.get('filter')))setHistoryFilter(h.get('filter'));
  if(['date','total','delta',...(page===1?['seven','month']:[])].includes(h.get('sort')))historySort=h.get('sort');
  historyDesc=h.get('order')!=='asc';
- if(/^[1-9]\d{0,4}$/.test(h.get('p')))pageNo=Number(h.get('p'))-1
+ pageNo=tableIndex(h)
 }
 function writeHistoryFilters(h){
  if(hfrom)h.set('from',hfrom);
@@ -347,6 +390,7 @@ function initState(){
  period=['0','1','3','6','12'].includes(h.get('range'))?+h.get('range'):panelPref().period;
  if(page===1||page===2)readHistoryFilters(h);
  if(page===3&&!(entry?.localLab&&labPersonal&&labCfg?.custom&&labCfg.asset===asset))labFromParams(h);
+ tableLanding=h.get('view')==='table'&&canShareDetail();
  if(page===4){duoRead(h);current=lastOn(duo.to)||current}
  if(page===5){
   insightRead(h);
@@ -359,10 +403,11 @@ function stateURL(){
  if(page===2)h.set('fund',fundId);
  if(page===1||page===2)writeHistoryFilters(h);
  if(page===3)labLinkParams(h);
+ if(tableLanding&&canShareDetail())h.set('view','table');
  const hash='#'+h.toString(),route=page+'/'+asset+(page===2?'/'+fundId:'');
  const push=activeRoute!==null&&(route!==activeRoute||reviewJump&&hash!==activeHash);
  const entry={etfHash:hash};
- if(page===3&&labCfg?.custom)entry.localLab=true;
+ if(page===3&&labCfg?.custom){entry.localLab=true;tableLanding=false}
  if(page===5&&insight.back)entry.reviewBack=insight.back;
  try{
   if(push&&typeof history.pushState==='function'){
@@ -370,6 +415,7 @@ function stateURL(){
    if(reviewJump&&page===5&&insight.back)history.replaceState({...history.state,heatAnchor:insight.back.anchor},'',activeHash);
    history.pushState(entry,'',hash)
   }else history.replaceState(entry,'',hash)
+  if('scrollRestoration' in history)history.scrollRestoration=tableLanding?'manual':'auto'
  }catch{}
  activeRoute=route;activeHash=hash;reviewJump=false
 }
@@ -377,7 +423,7 @@ let timer;
 function toast(t){clearTimeout(timer);const el=$('#toast');el.textContent=t;el.classList.add('on');timer=setTimeout(()=>el.classList.remove('on'),3300)}
 function close(){if($('#modal').open)$('#modal').close()}
 function modal(title,body,type=''){const m=$('#modal');m.className=type;m.innerHTML=`<div class="body"><div class="between"><h2>${title}</h2>${square('close','cross','关闭')}</div>${body}</div>`;if(!m.open)m.showModal();m.scrollTop=0}
-function moveTo(rec,view=page,scroll=false){if(!rec)return;current=rec;page=view;query='';region='';pageNo=0;include=false;close();render();if(scroll)window.scrollTo(0,0)}
+function moveTo(rec,view=page,scroll=false){if(!rec)return;tableLanding=false;current=rec;page=view;query='';region='';pageNo=0;include=false;close();render();if(scroll)window.scrollTo(0,0)}
 function changeAsset(k){if(k===asset)return;let date=current.date;asset=k;fundId=2;clearFilters();let pick=dateSet(date).at(-1);if(!pick){pick=date?(lastOn(date)||series()[0]):latest();toast(`${k} 在该日没有记录，已显示 ${pick.date}。`)}moveTo(pick)}
 function heading(){
  if(page===3)return labHeading();
@@ -612,7 +658,8 @@ function historyTable(one=false){
  const a=rows.slice(pageNo*size,(pageNo+1)*size),h=(k,n)=>sortTitle(k,n,true);
  return `<section class="panel cardTable" id="historybox"><div class="tabletop"><div class="between"><h2>${one?'基金历史':'每日持仓'} <small>· ${rows.length.toLocaleString('en-US')} 条</small></h2>${one?'':countButton()}</div>
  <div class="histFilters"><label for="hfrom">日期范围</label><input aria-label="开始日期" type="date" class="field" id="hfrom" min="${S().start}" max="${S().end}" value="${hfrom}"><span class="muted">至</span><input type="date" class="field" aria-label="结束日期" id="hto" min="${S().start}" max="${S().end}" value="${hto}">
- ${opt('filter',[['all','全部记录'],['inc','净增持'],['dec','净减持'],['flat','零变化'],['checks','需留意的记录'],...(S().loose.length?[['loose','未标日期']]:[])],filter,'记录类型')}${button('resetFilters','重置','','plain micro')}</div>
+ ${opt('filter',[['all','全部记录'],['inc','净增持'],['dec','净减持'],['flat','零变化'],['checks','需留意的记录'],...(S().loose.length?[['loose','未标日期']]:[])],filter,'记录类型')}${button('resetFilters','重置','','plain micro')}${detailButton()}</div>
+ ${filter==='loose'?'<div class="plainInfo small">未标日期的记录不计入区间统计。选择日期后恢复显示全部类型。</div>':''}
  ${edgeNote(historyEdges)?'<div class="plainInfo small">'+esc(edgeNote(historyEdges))+'。<button type="button" class="linky" data-do="wholeDates">纳入同日全部记录</button></div>':''}
  ${hfrom&&hto&&hfrom>hto?'<div class="invalid plainInfo small">开始日期不能晚于结束日期。</div>':''}
  </div><div class="scroller"><table><thead><tr><th>${h('date','纽约日期')}</th><th>${h('total','持仓量 ('+asset+')')}</th><th>${h('delta','净变化')}</th><th>当日价格 (USDT)</th><th>当日估值 (USD)</th>${one?'<th>持仓占比</th>':`<th>${h('seven','近 7 条记录')}</th><th>${h('month','月内净变化')}</th><th>增 / 减 / 平</th>`}<th>原列</th><th>查看</th></tr></thead><tbody>
@@ -651,7 +698,7 @@ function render(){
  $('#duoChart')?._pairDispose?.();
  $('#main').innerHTML=page===5?insightPage():page===4?duoPage():heading()+quoteStrip()+(page===3?labPage():page===0?overview():page===1?historyTable():fundPage());
  $('#foot').innerHTML=`<div>数据整理与维护 <a href="https://x.com/PhyrexNi" target="_blank" rel="noopener noreferrer">@PhyrexNi</a></div><div class="row"><span>数据截至 ${S().end} · 纽约时间</span><button class="sourceBtn" data-do="help">${ico('info',15)}数据说明</button></div>`;$('#foot').className='wrap between';
- document.title=page===5?asset+' 资金分析 · '+insight.to+' | Phyrex 现货 ETF 数据库':page===4?`BTC 与 ETH 对比 · ${duo.to} | Phyrex 现货 ETF 数据库`:`${asset} · ${current.date||current.col} | Phyrex 现货 ETF 数据库`;stateURL();plot();bindRing();afterRender(lastOffset);viewMount()
+ document.title=page===5?asset+' 资金分析 · '+insight.to+' | Phyrex 现货 ETF 数据库':page===4?`BTC 与 ETH 对比 · ${duo.to} | Phyrex 现货 ETF 数据库`:`${asset} · ${current.date||current.col} | Phyrex 现货 ETF 数据库`;plot();bindRing();afterRender(lastOffset);viewMount();stateURL()
 }
 function bindRing(){
  const groups=$$('.shares button'),arcs=$$('[data-arc]');if(!groups.length)return;
@@ -696,6 +743,7 @@ document.addEventListener('click',e=>{
   case 'font':sizePicker();break;
   case 'interval':analyseRange();break;
   case 'share':shareRecord();break;
+  case 'shareDetail':shareDetail();break;
   case 'help':if(page===5)insightMore();else if(page===4)duoAbout();else help();break;
   case 'close':close();pending=null;break;
   case 'asset':changeAsset(v);break;
@@ -733,8 +781,8 @@ document.addEventListener('change',e=>{
   case 'exact':chooseDate(v);break;
   case 'region':region=v;render();break;
   case 'picker':fundId=+v;clearFilters();render();break;
-  case 'filter':filter=v;pageNo=0;render();break;
-  case 'hfrom':case 'hto':if(v&&!el.validity.valid){el.reportValidity();break}historyEdges={};if(el.id==='hfrom')hfrom=v;else hto=v;pageNo=0;render();break;
+  case 'filter':setHistoryFilter(v);pageNo=0;render();break;
+  case 'hfrom':case 'hto':if(v&&!el.validity.valid){el.reportValidity();break}historyEdges={};if(v&&filter==='loose')filter='all';if(el.id==='hfrom')hfrom=v;else hto=v;pageNo=0;render();break;
   case 'pSelect':changePage(+v);break
  }
 });
@@ -1984,11 +2032,15 @@ function labLinkParams(h){
  if(page!==3||!labCfg||labCfg.custom)return;
  for(const k of ['from','to','metric','period','kind','window'])h.set(k,labCfg[k]);
  for(const k of ['fromCol','toCol'])if(labCfg[k])h.set(k,labCfg[k]);
- if(labCfg.ids.length)h.set('funds',labCfg.ids.join(','))
+ if(labCfg.ids.length)h.set('funds',labCfg.ids.join(','));
+ writeTable(h,labPaging,labDesc,labOrder)
 }
 function labFromParams(h){
  const o=Object.fromEntries(h);o.ids=(h.get('funds')||'').split(',').filter(v=>/^\d{1,3}$/.test(v)).map(Number);
  labCfg=labClean({...o,asset,custom:false});
+ const derived=!['net','hold'].includes(labCfg.metric),by=h.get('by');
+ labOrder=['h','v'].includes(by)||derived&&by==='y'?by:'date';
+ labPaging=tableIndex(h);labDesc=h.get('order')!=='asc';
  current=labEdges(labCfg).last||lastOn(labCfg.to)||current
 }
 function labInit(){
@@ -2057,7 +2109,7 @@ function labDraw(){
  const node=$('#labGraph');if(!node||!labOutput)return;
  const c=labCfg;
  labPlot(node,labOutput.points,{kind:c.kind,label:labLabel(),dp:panelPref().dp,unit:labUnit(),color:'#315f82',onPick:(p,i)=>{
-  labChosen=i;labPaging=Math.max(0,Math.floor(labSorted().findIndex(r=>r.i===i)/12));labTable();const el=$('#labTable');
+  labChosen=i;labPaging=Math.max(0,Math.floor(labSorted().findIndex(r=>r.i===i)/12));labTable();stateURL();const el=$('#labTable');
   el.scrollIntoView({block:'nearest',behavior:'smooth'})
  }})
 }
@@ -2095,9 +2147,11 @@ function labSorted(){
  return labOutput.points.map((p,i)=>({...p,i})).sort((a,b)=>sortBy(a,b,labOrder,labDesc)||((labDesc?-1:1)*(a.i-b.i)))
 }
 function labTable(){
- const all=labSorted(),list=all.slice(labPaging*12,labPaging*12+12),count=Math.max(1,Math.ceil(all.length/12)),c=labCfg;
- const th=(key,label)=>`<th>${labBtn('sort',label+ico(key===labOrder?(labDesc?'down':'up'):'sort',13),'',key===labOrder?'on':'',`data-arg="${key}"`)}</th>`;
- $('#labTable').innerHTML=`<div class="between labDetails"><h2>统计明细 <small>${digits(all.length)} 期</small></h2></div><div class="scroller"><table><thead><tr>${th('date','统计日期')}${th('h','期末持仓')}${th('v',c.custom?'数值':'净变化')}${c.metric==='net'||c.metric==='hold'?'':th('y',labLabel())}<th>有效记录 / 总数</th></tr></thead><tbody>${list.map(r=>`<tr class="${labChosen===r.i?'labPicked':''}"><td>${r.from!==r.date?r.from+' 至 ':''}${r.date}${!c.custom&&dateSet(r.date).length>1&&r.col?' · '+esc(r.col):''}</td><td>${labV(r.h,false)}${r.hDate&&r.hDate!==r.date?' <small>（'+r.hDate+'）</small>':''}</td><td>${labV(r.v)}${c.custom?'':usdValue(r.v)}</td>${c.metric==='net'||c.metric==='hold'?'':`<td>${labV(r.y)}${c.custom?'':usdValue(r.y)}</td>`}<td>${digits(c.metric==='hold'?r.hValid:r.valid)} / ${digits(r.count)}</td></tr>`).join('')||'<tr><td class="fallback" colspan="5">这段时间没有记录，请调整日期。</td></tr>'}</tbody></table></div><div class="between labPageFoot"><small>有效记录按${c.metric==='hold'?'持仓':c.custom?'数值':'净变化'}非空统计</small><div class="row">${labBtn('prev','','left','square',`aria-label="上一页" ${labPaging?'':'disabled'}`)}${digits(labPaging+1)} / ${digits(count)}${labBtn('next','','right','square',`aria-label="下一页" ${labPaging+1<count?'':'disabled'}`)}</div></div>`
+ const all=labSorted(),count=Math.max(1,Math.ceil(all.length/12)),c=labCfg;
+ labPaging=Math.min(count-1,Math.max(0,labPaging));
+ const list=all.slice(labPaging*12,labPaging*12+12);
+ const th=(key,label)=>`<th aria-sort="${key===labOrder?labDesc?'descending':'ascending':'none'}">${labBtn('sort',label+ico(key===labOrder?(labDesc?'down':'up'):'sort',13),'',key===labOrder?'on':'',`data-arg="${key}"`)}</th>`;
+ $('#labTable').innerHTML=`<div class="between labDetails"><h2>统计明细 <small>${digits(all.length)} 期</small></h2>${detailButton()}</div><div class="scroller"><table><thead><tr>${th('date','统计日期')}${th('h','期末持仓')}${th('v',c.custom?'数值':'净变化')}${c.metric==='net'||c.metric==='hold'?'':th('y',labLabel())}<th>有效记录 / 总数</th></tr></thead><tbody>${list.map(r=>`<tr class="${labChosen===r.i?'labPicked':''}"><td>${r.from!==r.date?r.from+' 至 ':''}${r.date}${!c.custom&&dateSet(r.date).length>1&&r.col?' · '+esc(r.col):''}</td><td>${labV(r.h,false)}${r.hDate&&r.hDate!==r.date?' <small>（'+r.hDate+'）</small>':''}</td><td>${labV(r.v)}${c.custom?'':usdValue(r.v)}</td>${c.metric==='net'||c.metric==='hold'?'':`<td>${labV(r.y)}${c.custom?'':usdValue(r.y)}</td>`}<td>${digits(c.metric==='hold'?r.hValid:r.valid)} / ${digits(r.count)}</td></tr>`).join('')||'<tr><td class="fallback" colspan="5">这段时间没有记录，请调整日期。</td></tr>'}</tbody></table></div><div class="between labPageFoot"><small>有效记录按${c.metric==='hold'?'持仓':c.custom?'数值':'净变化'}非空统计</small><div class="row">${labBtn('prev','','left','square',`aria-label="上一页" ${labPaging?'':'disabled'}`)}${digits(labPaging+1)} / ${digits(count)}${labBtn('next','','right','square',`aria-label="下一页" ${labPaging+1<count?'':'disabled'}`)}</div></div>`
 }
 
 
@@ -2219,8 +2273,8 @@ document.addEventListener('click',e=>{
    c.from=+arg?[from,until(c.to,+arg)].sort().at(-1):from;
    labSetEdges(c,+arg?{last}:{});break
   }
-  case 'sort':labDesc=arg===labOrder?!labDesc:true;labOrder=arg;labPaging=0;labTable();return;
-  case 'prev':case 'next':labPaging+=k==='prev'?-1:1;labTable();$('#labTable').scrollIntoView({block:'nearest'});return;
+  case 'sort':labDesc=arg===labOrder?!labDesc:true;labOrder=arg;labPaging=0;labChosen=null;labTable();stateURL();return;
+  case 'prev':case 'next':labPaging+=k==='prev'?-1:1;labChosen=null;labTable();stateURL();$('#labTable').scrollIntoView({block:'nearest'});return;
   default:return
  }
  labRefresh()
@@ -2432,13 +2486,14 @@ function duoRead(h=new URLSearchParams()){
  const preset=duoPresets.find(([id])=>h.get('span')===id)?.[0]||'30';
  const custom=valid(h.get('from'))&&h.get('from')<=to&&!h.has('span');
  duo={scope,valuation:flowModes.find(x=>x[0]===h.get('value'))?.[0]||'added',from:custom?h.get('from'):duoStart(preset,to,first),to,preset:custom?'':preset,metric:h.get('metric')==='day'?'day':'range',
-  group:Object.hasOwn(duoGroups,h.get('group'))?h.get('group'):'all',index:0,ascending:false}
+  group:Object.hasOwn(duoGroups,h.get('group'))?h.get('group'):'all',index:tableIndex(h),ascending:h.get('order')==='asc'}
 }
 function duoParams(){
  const c=duo,h=new URLSearchParams({page:4,scope:c.scope,from:c.from,to:c.to,metric:c.metric});
  if(asset==='ETH')h.set('asset',asset);
  if(c.preset)h.set('span',c.preset);if(c.valuation&&c.valuation!=='added')h.set('value',c.valuation);
  if(c.group!=='all')h.set('group',c.group);
+ writeTable(h,c.index,!c.ascending);
  return h
 }
 function duoRun(c){
@@ -2540,7 +2595,7 @@ function duoTable(){
  const item=r=>`<tr><td>${duoControl('day',r.date,r.date,false,'duoDateLink',`aria-label="查看 ${r.date} 对比"`)}</td>${duoAssets.map(k=>`<td>${duoAmount(r[k].h)}</td><td>${duoAmount(r[k].d,'flow')}${usdValue(r[k].d,k)}</td><td>${flowColored(dayDollars(r[k].d,priceAt(k,r.date)))}</td><td>${duoAmount(r[k].rate,'pct')}</td>`).join('')}<td>${duoGroups[r.group]}</td></tr>`;
  const prev=duoControl('step','-1',ico('left',16),false,'square','aria-label="对比上一页"'+(!c.index?' disabled':''));
  const next=duoControl('step','1',ico('right',16),false,'square','aria-label="对比下一页"'+(c.index===total-1?' disabled':''));
- return `<div class="duoCap duoTableHead"><div class="row"><h2>逐日明细</h2><span>${digits(n)} 天</span></div><div class="row">${sel}</div></div>
+ return `<div class="duoCap duoTableHead"><div class="row"><h2>逐日明细</h2><span>${digits(n)} 天</span></div><div class="row">${sel}${detailButton()}</div></div>
  <div class="scroller duoScroll" tabindex="0" role="region" aria-label="每日 BTC 和 ETH 持仓对比"><table>
  <thead><tr><th aria-sort="${c.ascending?'ascending':'descending'}">${duoControl('sort','','纽约日期'+ico(c.ascending?'up':'down',14))}</th>${duoAssets.map(a=>`<th>${a} 持仓</th><th>${a} 净变化</th><th>当日估值 (USD)</th><th>变化率</th>`).join('')}<th>方向</th></tr></thead>
  <tbody>${items.slice(c.index*limit,c.index*limit+limit).map(item).join('')||'<tr><td colspan="10">没有符合这一方向的记录，请更换筛选条件。</td></tr>'}</tbody></table></div>
@@ -2550,6 +2605,7 @@ function duoPage(){
  if(!duo)duoRead();
  const c=duo;
  duoData=duoRun(c);
+ if(!duoData.rows.length)c.index=0;
  const info=`${quoteStrip()}<div class="duoInfo"><span>${duoDescription()}</span><div class="row">${opt('duo-dp',[[2,'2 位小数'],[4,'4 位小数'],[6,'6 位小数']],panelPref().dp,'持仓及净变化精度')}${duoControl('about','','统计口径'+ico('info',15))}</div></div>`;
  if(!duoData.rows.length)return `<div class="duo">${duoControls()}${info}<div class="panel duoEmpty"><h2>所选区间没有共同持仓记录</h2><p>请扩大日期范围，或选择其他机构。</p>${duoControl('span','all','查看全部日期',false,'btn')}</div></div>`;
  const note=duoHint();
@@ -2639,7 +2695,8 @@ function restoreRoute(event){
  if(location.hash===activeHash)return;
  close();layoutStop(false);pending=null;
  initState(); render();
- if(event.type==='hashchange')window.scrollTo(0,0)
+ if(event.type==='hashchange')window.scrollTo(0,0);
+ landOnTable()
 }
 window.addEventListener('popstate',restoreRoute);
 window.addEventListener('hashchange',restoreRoute);
@@ -3247,13 +3304,17 @@ function insightRead(h=new URLSearchParams()){
  insight={scope,to,from:custom?clamp(h.get('from')):rvSpan(span,to,s.start),span:custom?'':span};
  insight.review=rvPrefs(h);
  insight.research=cleanResearch({grain:h.get('map'),n:Number(h.get('window')),filter:h.get('direction'),only:h.get('continuous')==='1'});
- current=lastOn(to)||latest();fxPage=0;fxFilter='all';fxOrder='date';fxDesc=true
+ current=lastOn(to)||latest();fxPage=tableIndex(h);
+ fxFilter=['up','down','flat','missing'].includes(h.get('filter'))?h.get('filter'):'all';
+ fxOrder=['h','d','price','usd'].includes(h.get('by'))?h.get('by'):'date';
+ fxDesc=h.get('order')!=='asc'
 }
-function insightParams(){
+function insightParams(withTable=true){
  const {scope,from,to,span}=insight;
  const h=new URLSearchParams({page:'5',asset,scope,from,to});
  if(span)h.set('span',span);
  rvParams(h,insight.review);
+ if(withTable)writeTable(h,fxPage,fxDesc,fxOrder,fxFilter);
  const R=cleanResearch(insight.research);
  if(R.grain!=='day')h.set('map',R.grain);
  if(R.n!==5)h.set('window',R.n);
@@ -3302,7 +3363,7 @@ function insightTable(){
  const header=(k,name)=>`<th aria-sort="${fxOrder===k?fxDesc?'descending':'ascending':'none'}"><button data-fxi="sort" data-item="${k}">${name}${fxOrder===k?ico(fxDesc?'down':'up',13):''}</button></th>`;
  const item=r=>`<tr><td><button class="linky" data-fxi="date" data-item="${r.date}" title="查看当日原表汇总">${r.date}${r.dup?' · '+r.col:''}</button></td><td>${num(r.h)}</td><td>${sign(r.d)}</td><td>${usdText(r.price)}</td><td>${flowColored(r.usd)}</td><td>${usdValue(r.d,asset,'column')}</td></tr>`;
  const step=(v,label,disabled)=>`<button data-fxi="step" data-item="${v}" class="square" aria-label="${label}" ${disabled?'disabled':''}>${ico(v>0?'right':'left',16)}</button>`;
- return `<div class="fxHead"><div class="fxTitle"><h2>逐日估值</h2><span>${digits(rows.length)} 天</span></div>${opt('fx-filter',[['all','全部记录'],['up','净增持'],['down','净减持'],['flat','持平'],['missing','无法估值']],fxFilter,'逐日估值筛选')}</div>
+ return `<div class="fxHead"><div class="fxTitle"><h2>逐日估值</h2><span>${digits(rows.length)} 天</span>${detailButton()}</div>${opt('fx-filter',[['all','全部记录'],['up','净增持'],['down','净减持'],['flat','持平'],['missing','无法估值']],fxFilter,'逐日估值筛选')}</div>
  <div class="scroller"><table><thead><tr>${header('date','纽约日期')}${header('h','持仓 ('+asset+')')}${header('d','净变化 ('+asset+')')}${header('price','当日价格 (USDT)')}${header('usd','当日估值 (USD)')}<th>最新报价估值 (USD)</th></tr></thead>
  <tbody>${rows.slice(fxPage*limit,(fxPage+1)*limit).map(item).join('')||'<tr><td colspan="6">没有匹配的记录</td></tr>'}</tbody></table></div>
  <div class="fxBottom"><span>点击日期查看当日原表汇总。筛选仅作用于本表。</span><div>${step(-1,'估值上一页',!fxPage)} ${digits(fxPage+1)} / ${digits(last+1)} ${step(1,'估值下一页',fxPage===last)}</div></div>`
@@ -3310,6 +3371,7 @@ function insightTable(){
 function insightPage(){
  if(!insight)insightRead();
  const rows=insightRecords();
+ if(!rows.length)fxPage=0;
  return `<div class="duo fxPage">${insightHeader()}${!rows.length?'<section class="panel fxEmpty"><h2>所选日期没有记录</h2><button class="btn" data-fxi="range" data-item="all">从最早记录开始</button></section>':
  `${insightMetrics(rows)}
  <section class="panel" id="fx-review" aria-label="基金贡献与上期对比">${rvBlock(rows)}</section>
@@ -3327,7 +3389,7 @@ function insightMore(){
 }
 function insightRefreshTable(){
  const el=$('#fxTable');if(!el)return;
- el.innerHTML=insightTable();el.scrollIntoView({block:'nearest'})
+ el.innerHTML=insightTable();stateURL();el.scrollIntoView({block:'nearest'})
 }
 document.addEventListener('click',event=>{
  const btn=event.target.closest('[data-fxi],[data-fx-open]');if(!btn||btn.disabled)return;
@@ -3589,7 +3651,7 @@ function rvSpan(span,to,first){
  return duoStart(span,to,first)
 }
 function rvGo(start,end){
- const h=page===5?insightParams():new URLSearchParams({scope:'source',map:readResearch().grain});
+ const h=page===5?insightParams(false):new URLSearchParams({scope:'source',map:readResearch().grain});
  h.delete('span');h.set('from',start);h.set('to',end);
  const origin=page===5&&insight?insightParams().toString():'';
  reviewJump=!!origin&&h.toString()!==origin;
@@ -3643,6 +3705,6 @@ document.addEventListener('change',e=>{
 
 period=panelPref().period;
 paintType();
-initState();render();startMarket();
+initState();render();landOnTable();startMarket();
 })();
 

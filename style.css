@@ -1572,3 +1572,10 @@ dialog.rvModal{width:46rem}
 .labCounts button{min-height:32px}
 .labBounds{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 12px;padding:8px 12px;margin:10px 0;border-radius:7px;background:#f0f6fa;color:#315d7b;font-size:.82rem}
 .labBounds .linky{font-size:inherit;min-height:28px}
+/* Shared table links, including the narrow single-column layout. */
+#historybox,#labTable,#fxTable,#duoTable{scroll-margin-top:14px}
+.labDetails{flex-wrap:wrap;gap:6px}
+#main .detailLink{display:inline-flex;align-items:center;gap:5px;min-height:34px;padding:6px 9px;color:var(--main);font-size:.81rem;line-height:1.35;white-space:nowrap;border:1px solid var(--border);border-radius:7px}
+#main .detailLink:hover,#main .detailLink:focus-visible{background:var(--hover)}
+#main .detailLink svg{width:15px;height:15px;flex-shrink:0}
+@media(max-width:600px){#main .detailLink{min-height:38px}.duoTableHead .row{max-width:100%}}

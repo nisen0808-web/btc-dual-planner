@@ -82,6 +82,14 @@ BTC 缺少美国持仓的日期保留已披露地区的持仓及日变，暂停�
 - 灰度按美国基金明细合计，BTC 包含 GBTC 和 BTC，ETH 包含 ETHE 和 ETH。[2024-08-01](https://nisen0808-web.github.io/btc-dual-planner/#asset=BTC&date=2024-08-01) 的 GBTC 变化为 −9.8887 BTC，迷你基金 BTC 变化为 +275.7293 BTC，两只合计 +265.8406 BTC。看板同时标明原表灰度汇总的差异，原表当日总净变化保持不变。
 - 增减持排行按原列累计，按八位小数精度排除净变化为零的基金。0.01 枚的计数阈值不改变排名。资金分析与双币对比仍按日期取末列。
 
+## 跨设备查看明细
+
+在历史记录、基金追踪、自定义分析、BTC 与 ETH 对比或资金分析的表格旁点击「复制明细链接」。换设备打开后会直接定位到这张表，保留筛选、排序、页码和原来的区间。选择「未标日期」时清除日期范围，重新选日期后恢复全部记录类型。自行导入的数据不提供分享入口。
+
+- [资金分析 · 净增持日第 2 页](https://nisen0808-web.github.io/btc-dual-planner/#page=5&asset=BTC&scope=source&from=2026-09-18&to=2026-12-16&filter=up&by=d&p=2&view=table) 按净变化从大到小排序。筛选只影响逐日估值，基金贡献和上期对比仍使用完整区间。
+- [双币对比 · 日期升序第 2 页](https://nisen0808-web.github.io/btc-dual-planner/#page=4&scope=source&from=2026-09-18&to=2026-12-16&order=asc&p=2&view=table) 保留两种币的共同记录日。
+- [ARKB · 净变化降序第 2 页](https://nisen0808-web.github.io/btc-dual-planner/#asset=BTC&page=3&from=2025-01-02&to=2025-04-02&toCol=ACJ&funds=4&by=v&p=2&view=table) 只算到 4 月 2 日的 ACJ 列。
+
 ## 自定义分析
 
 打开[在线分析](https://nisen0808-web.github.io/btc-dual-planner/#page=3)，可组合多只基金，按日、周、月查看持仓、累计净变化或滚动均值。

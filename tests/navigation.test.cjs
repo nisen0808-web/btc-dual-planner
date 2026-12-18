@@ -294,3 +294,82 @@ function labMoney(){
 }
 test('自定义分析保持图表、记录条数、方案与分享链接的原列范围',()=>run(labBoundaries));
 test('内置基金抵消精确归零，私有小数和缺值保持原样',()=>run(labMoney));
+
+function detailLinks(){
+ const params=()=>new URLSearchParams(location.hash.slice(1));
+ const click=(needle,dataset)=>listeners.click.findLast(fn=>fn.toString().includes(needle))({target:{closest:()=>({dataset})}});
+ const change=(needle,id,value)=>listeners.change.findLast(fn=>fn.toString().includes(needle))({target:{id,value,validity:{valid:true}}});
+ const range='&asset=BTC&scope=source&from=2026-09-18&to=2026-12-16';
+ const original=document.querySelector,fields={};
+ document.querySelector=k=>fields[k]??={scrollIntoView(){}};
+ function load(hash){location.hash=hash;initState();render()}
+ render=()=>{
+  if(page===5)insightPage();
+  if(page===4)duoPage();
+  if(page===3){labOutput=labRun(series(),{...labCfg,custom:null});labTable()}
+  if(page===1||page===2)historyTable(page===2);
+  stateURL()
+ };
+ try{
+  // Review controls and daily valuation order are independent.
+  load('#page=5'+range+'&sort=shift&unit=coin&list=all&map=week&window=10');
+  const initial=stack.length;
+  change('fx-filter','fx-filter','up');
+  click('dataset.fxi',{fxi:'sort',item:'d'});click('dataset.fxi',{fxi:'step',item:'1'});
+  assert.equal(stack.length,initial);assert.equal(params().get('by'),'d');assert.equal(params().get('p'),'2');
+  assert.equal(params().get('sort'),'shift');assert.equal(params().get('filter'),'up');
+  const fx=detailURL();assert.equal(new URL(fx).search,'');assert.equal(params().has('view'),false);
+  assert.equal(screenURL(),fx.replace('&view=table',''));
+  load(new URL(fx).hash);
+  assert.equal(tableLanding,true);assert.equal(fxFilter,'up');assert.equal(fxOrder,'d');assert.equal(fxPage,1);assert(fxDesc);
+  assert.deepEqual(insight.review,{order:'shift',unit:'units',full:true});assert.equal(insight.research.grain,'week');
+  assert.equal(insightRecords().length,63);assert.match(insightTable(),/26 天/);
+  assert.equal(insightTable().match(/data-fxi="date" data-item="([^"]+)"/)[1],'2026-10-01');
+  assert.equal(detailURL(),fx);
+  rvGo('2026-12-15','2026-12-16');
+  assert.equal(fxPage,0);assert.equal(fxFilter,'all');assert.equal(fxOrder,'date');assert(!tableLanding);
+  assert.equal(insight.review.order,'shift');assert.match(insight.back.url,/filter=up/);
+  load('#'+insight.back.url);assert.equal(fxPage,1);assert.equal(fxOrder,'d');assert.equal(fxFilter,'up');
+  change('fx-filter','fx-filter','missing');assert.equal(fxPage,0);
+  assert.match(insightTable(),/没有匹配的记录/);assert(!params().has('p'));
+  load('#page=5'+range+'&filter=bad&order=no&by=__proto__&p=123456&view=wrong');
+  assert.equal(fxFilter,'all');assert.equal(fxOrder,'date');assert(fxDesc);assert(!tableLanding);assert.equal(fxPage,0);
+  load('#page=5'+range+'&p=99999&filter=up&by=price&order=asc');
+  assert.equal(params().get('p'),'2');assert.equal(fxDesc,false);assert.equal(fxOrder,'price');
+  // Same-day cutoff, selected funds and sort must survive in the same link.
+  load('#page=3&asset=BTC&from=2025-01-02&to=2025-04-02&toCol=ACJ&funds=4');
+  click('dataset.lab,',{lab:'sort',arg:'v'});click('dataset.lab,',{lab:'next'});
+  assert.equal(params().get('p'),'2');assert.equal(params().get('by'),'v');
+  const lab=detailURL(),body=fields['#labTable'].innerHTML;
+  load('#page=3');assert.equal(labPaging,0);assert.equal(labOrder,'date');
+  load(new URL(lab).hash);assert.equal(fields['#labTable'].innerHTML,body);
+  assert.equal(labOutput.stats.net,-133);assert.equal(labCfg.toCol,'ACJ');assert.equal(labPaging,1);
+  assert.match(body,/aria-sort="descending"/);assert.match(body,/复制明细链接/);
+  load('#page=3&from=2025-01-02&to=2025-04-02&metric=cumulative&by=y&order=asc&p=99999');
+  assert.equal(labOrder,'y');assert.equal(labDesc,false);assert.equal(params().get('p'),'6');
+  load('#page=3&metric=net&by=y&p=-9');assert.equal(labOrder,'date');assert.equal(labPaging,0);
+  labCfg.custom=true;labPaging=12;labOrder='h';labDesc=false;stateURL();
+  assert.equal(detailButton(),'');assert.equal(detailURL(),'');assert.doesNotMatch(location.hash,/&(by|order|p|view|funds|from)=/);
+  // Date order, page and direction on the paired table.
+  load('#page=4'+range);
+  click('dataset.duo)',{duo:'sort'});click('dataset.duo)',{duo:'step',value:'1'});
+  const pair=detailURL();assert.match(pair,/order=asc/);assert.equal(params().get('p'),'2');
+  load(new URL(pair).hash);assert.equal(duo.index,1);assert.equal(duo.ascending,true);
+  assert.equal(duoFiltered()[15].date,'2026-10-09');assert.match(duoTable(),/查看 2026-10-09 对比/);
+  load('#page=4'+range+'&group=bothUp&p=9999&order=asc');
+  assert.equal(duo.index,Math.max(0,Math.ceil(duoFiltered().length/15)-1));assert.equal(duo.group,'bothUp');
+  load('#page=4'+range+'&p=0&order=oops');assert(!duo.ascending);assert.equal(duo.index,0);
+  for(const p of [1,2]){
+   load('#page='+p+'&asset=BTC&fund=2&from=2025-04-02&fromCol=ACL&to=2025-04-10');
+   assert.match(detailURL(),/fromCol=ACL/);
+   change('switch(el.id)','filter','loose');assert.equal(filter,'loose');assert.equal(hfrom+hto,'');
+   assert(!historyEdges.first);assert(!params().has('fromCol'));assert(!params().has('to'));
+   change('switch(el.id)','hfrom','2025-01-01');assert.equal(filter,'all');assert.equal(hfrom,'2025-01-01');
+  }
+  load('#page=1'+range+'&filter=loose&view=table');
+  assert.deepEqual(historyItems(false).map(r=>r.col),['AHP']);assert.equal(hfrom+hto,'');
+  assert.equal(params().get('view'),'table');assert.match(historyTable(),/未标日期的记录不计入区间统计/);
+  load('#page=0&view=table');assert(!tableLanding);assert.equal(detailURL(),'');
+ }finally{document.querySelector=original}
+}
+test('明细链接保留筛选、原列、排序与页码，拒绝非法参数及导入数据',()=>run(detailLinks));

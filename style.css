@@ -2162,3 +2162,66 @@ html[data-night="1"] :is(.readerGraph,.receipt,.readerTable,.orgPanel,.briefAudi
  .readerTools .readerTabs{min-width:0}
  .chartbox .panelHead{flex-wrap:wrap}
 }
+
+/* US exchange volumes and turnover use shares and USD, never underlying coin units. */
+.stockHome{padding:16px 22px;margin:12px 0}
+.stockBlock{margin:15px 0;color:var(--ink);font-variant-numeric:tabular-nums}
+.stockHome .stockBlock{margin:0}
+.stockHead,.stockTools{display:flex;align-items:center;gap:8px 16px;flex-wrap:wrap}
+.stockHead{margin-bottom:12px}
+.stockHead h3,.readerPanel .stockHead h3{font-weight:650;font-size:1.03rem;margin:0}
+.stockHead>span,.stockSource,.stockGaps{font-size:.79rem;color:var(--sub);line-height:1.6}
+.stockGaps{color:var(--caution);margin-top:7px}
+.stockHead button{color:var(--main);font-size:.83rem;font-weight:600;margin-left:auto;min-height:32px}
+.stockTools{justify-content:space-between;margin:5px 0 14px}
+.stockDivider{height:1px;background:var(--line);margin:20px 0}
+.stockRow{display:grid;grid-template-columns:minmax(125px,1fr) minmax(130px,1fr) minmax(155px,1fr) minmax(164px,1.3fr);align-items:center;gap:8px;min-height:43px;border-bottom:1px solid var(--line);padding:9px 13px;text-align:right;font-size:.91rem}
+.stockRow>*{min-width:0}
+.stockRow>:first-child{text-align:left}
+.stockRow strong,.stockRow b{font-weight:620}
+.stockRow strong{border-left:3px solid #e6a242;padding-left:10px;letter-spacing:.01em}
+.stockRow:nth-child(4) strong,.stockRow:nth-child(5) strong,.stockRow.combined strong{border-color:#738bd4}
+.stockRow.combined{color:var(--main);background:var(--mist);border-radius:0 0 8px 8px}
+.stockRow.combined .stockPrice{font-size:.78rem;color:var(--sub)}
+.stockLabels{background:var(--mist);border-radius:8px 8px 0 0;min-height:36px;color:var(--sub);font-size:.79rem}
+.stockRow small{display:none}
+.stockSource{margin-top:9px}
+.stockView .readerTable{max-height:58vh}
+.stockView .readerTable thead th{position:sticky;top:0;z-index:2;background:var(--mist)}
+.stockView .readerTable thead th:first-child{z-index:3}
+@media(max-width:785px){
+ .stockHome{padding:12px 14px}
+ .stockHead{gap:4px 9px;margin-bottom:4px}
+ .stockHead button{min-height:40px}
+ .stockLabels{display:none}
+ .stockRow:not(.stockLabels){grid-template-columns:minmax(0,.9fr) minmax(0,1.16fr);gap:5px 9px;padding:11px 4px;font-size:.88rem}
+ .stockRow strong{grid-column:1/2;grid-row:1;padding-left:7px}
+ .stockRow>:nth-child(2){grid-column:1;grid-row:2;text-align:left}
+ .stockRow .stockPrice{grid-column:2;grid-row:1;font-size:.78rem;color:var(--sub)}
+ .stockRow .stockPrice small{display:inline;padding-right:5px}
+ .stockRow b{grid-column:2;grid-row:2}
+ .stockRow small{display:block;color:var(--sub);font-size:.72rem;font-weight:400;line-height:1.65}
+ .stockRow.combined{padding-inline:5px}
+ .stockRow.combined .stockPrice small{display:none}
+ .stockTools{gap:7px}
+ .stockTools .readerTabs button{font-size:.8rem;padding-inline:8px}
+ .stockHead>span{order:3;flex-basis:100%}
+ .stockSource,.stockGaps{font-size:.76rem}
+}
+@media(max-width:590px){
+ .readerTools .readerTabs{flex:1 0 100%;flex-wrap:nowrap;justify-content:space-between}
+ .readerTools .readerTabs button{min-height:42px;padding:3px 5px;flex:1;font-size:clamp(.75rem,3.52vw,.9rem)}
+ .readerModes{margin-left:auto}
+ .readerTools .readerModes button{min-height:38px}
+ .stockView .stockTools .readerActions{margin-left:auto}
+ .stockRow:not(.stockLabels){font-size:clamp(.76rem,3.7vw,.88rem)}
+ .stockRow strong{white-space:normal}
+ .stockRow b,.stockRow span{overflow-wrap:anywhere}
+}
+@media(max-width:360px){
+ .readerTools .readerTabs{overflow-x:auto}
+ .stockRow:not(.stockLabels){grid-template-columns:1fr;gap:6px}
+ .stockRow:not(.stockLabels)>*{grid-column:1;grid-row:auto;text-align:left}
+ .stockRow:not(.stockLabels) small{display:inline;padding-right:6px}
+ .stockRow.combined .stockPrice{display:none}
+}

@@ -82,7 +82,27 @@ check(assets.every(a=>Number.isFinite(quote?.[a])&&quote[a]>0)&&
   Number.isSafeInteger(quote?.stamp)&&quote.stamp>0&&['USD','USDT'].includes(quote?.unit)&&
   ['Binance','Coinbase','Kraken'].includes(quote.vendor),'Invalid reference quote');
 const {BTC,ETH,stamp,vendor,unit}=quote;
-const market={marketHistory,initialQuote:{BTC,ETH,stamp,vendor,unit}};
+// Secondary-market shares and per-share VWAP are independent of the workbook
+// and the BTC/ETH reference prices. Never substitute a crypto price or a close.
+const tickers=['IBIT','ETHA','ETHB'],sipVolume={};
+const supplied=update.sipVolume??{};
+check(supplied&&typeof supplied==='object'&&!Array.isArray(supplied)&&Object.keys(supplied).every(k=>tickers.includes(k)),'Unsupported SIP symbol');
+for(const ticker of tickers){
+  const batch=supplied[ticker]??{};
+  check(typeof batch==='object'&&!Array.isArray(batch),'Expected date-keyed SIP data for '+ticker);
+  const merged={...previous?.sipVolume?.[ticker],...batch};
+  const out=sipVolume[ticker]={};
+  const cutoff=data[ticker==='IBIT'?'BTC':'ETH'].days.at(-1).date;
+  for(const d of Object.keys(merged).sort()){
+    const v=merged[d],day=new Date(d+'T00:00:00Z');
+    check(/^\d{4}-\d\d-\d\d$/.test(d)&&Number.isFinite(+day)&&day.toISOString().slice(0,10)===d&&
+     ![0,6].includes(day.getUTCDay())&&d<=cutoff,'Check SIP session '+ticker+' '+d);
+    check(Array.isArray(v)&&v.length===2&&Number.isSafeInteger(v[0])&&v[0]>=0&&
+     (v[1]===null||Number.isFinite(v[1])&&v[1]>0&&quantity(v[1])===v[1]),'Check shares / VWAP '+ticker+' '+d);
+    out[d]=v;
+  }
+}
+const market={marketHistory,initialQuote:{BTC,ETH,stamp,vendor,unit},sipVolume};
 const json=value=>JSON.stringify(value).replaceAll('<','\\u003c').replaceAll('\u2028','\\u2028').replaceAll('\u2029','\\u2029');
 const body='window.ETF_BASE='+json(data)+';\nwindow.ETF_MARKET='+json(market)+';\n';
 const outputs={'data.js':body};
@@ -96,7 +116,8 @@ const sheets=Object.fromEntries(assets.map(a=>{
  return [a,{date:r.date,column:r.col,count:days.length,total:r.total,delta:r.delta,
   held:r.p.filter(p=>p[0]!=null).length,complete:r.p.filter(p=>p[0]!=null&&p[1]!=null).length}];
 }));
-outputs['release.json']=JSON.stringify({version,updated,sheets},null,2)+'\n';
+const volumeThrough=Object.fromEntries(tickers.map(k=>[k,Object.keys(sipVolume[k]).at(-1)??null]));
+outputs['release.json']=JSON.stringify({version,updated,sheets,volumeThrough},null,2)+'\n';
 for(const a of assets)metrics.enrich(a,data[a].days,data[a].funds);
 Object.assign(outputs,renderDocs(data,read('README.md')));
 

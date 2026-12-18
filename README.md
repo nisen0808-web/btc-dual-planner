@@ -95,6 +95,9 @@
 
 ### 快速入口
 
+- [美股成交量与美元成交额](https://nisen0808-web.github.io/btc-dual-planner/#asset=BTC&page=0&report=volume&latest=1) 显示 IBIT、ETHA、ETHB 的成交股数和每股成交量加权均价（VWAP）。ETHA 与 ETHB 的股数合计只表示交易股数，两只基金的份额代表不同的资产数量。美元成交额按各产品每日成交股数乘以各自当日 VWAP 估算，先加总再保留两位小数。成交额衡量二级市场交易规模，与 ETF 净申购或持仓净变化分开统计。
+- 行情取自 [Alpaca 美股 SIP 日线](https://docs.alpaca.markets/us/reference/stockbars)，按纽约交易日对齐。支持切换股数与 USD，选择 7、30、90 个交易日或全部历史，并导出日明细。缺少任一产品的数量或均价时不填零，缺均价时仍显示已披露股数。合计只在整个所选区间数据齐全时显示。未开始交易的日期没有成交数据。同一纽约交易日的成交只统计一次，持仓历史 CSV 中仅首条对应记录带有当日成交值。
+
 - [机构研究 · 贝莱德与其余机构](https://nisen0808-web.github.io/btc-dual-planner/#asset=ETH&page=0&report=issuer&issuer=blackrock&latest=1) 支持七家美国机构和 7、30、90 日。上图比较所选资产的原表合计与剔除该机构之后的逐日净变化。其余机构可能包括原表覆盖的其他地区。集中度为该机构净变化绝对值占全体机构净变化绝对值之和的比例。下图仅展示美国对应产品，分别按同日价格估值。图中缺报留空，缺少一天时不显示完整区间净额。
 - [BTC 周报](https://nisen0808-web.github.io/btc-dual-planner/#asset=BTC&page=0&report=week&latest=1) 和 [ETH 月报](https://nisen0808-web.github.io/btc-dual-planner/#asset=ETH&page=0&report=month&latest=1) 分别从纽约日期所在周的周一、月初累计到所选原列，不引入以后日期。净额只用独立日变，按原列标注同日多笔，不把缺报填成零。机构比较要求区间连续可比。可复制摘要、导出 PNG 和 CSV。
 - [English overview](https://nisen0808-web.github.io/btc-dual-planner/#asset=BTC&page=0&lang=en&latest=1) 提供英文日报、产品数据、机构分析、周月报与导出。中文全站保留历史、自定义分析等详细工具。总览可切换明暗外观，偏好仅保存在本地。图表按「全屏」展开，再次点击或按 Esc 退出。
@@ -247,7 +250,11 @@ node scripts/build.mjs --workbook "../holdings.xlsx" --market "../prices.json"
 node --test
 ```
 
-`--market` 读取 JSON。`marketHistory` 下以 `BTC`、`ETH` 为键，各自对应从纽约日期 `YYYY-MM-DD` 到当日 16:00 Binance 现货价格的映射。已有历史报价保留，只需给出新增或修订日期。缺少记录日报价时生成会停止，不用现价补历史。可选的 `initialQuote` 需要同时给出 `BTC`、`ETH`、`stamp`（Unix 毫秒）、`vendor` 和 `unit`。报价已完整时可省略 `--market`。
+`--market` 读取 JSON。`marketHistory` 下以 `BTC`、`ETH` 为键，各自对应从纽约日期 `YYYY-MM-DD` 到当日 16:00 Binance 现货价格的映射。已有历史报价保留，只需给出新增或修订日期。
+
+更新持仓时，同步把 IBIT、ETHA、ETHB 新增或修订的完整 SIP 日线放入同一报价文件的 `sipVolume` 字段，按产品、纽约日期、`[成交股数, 每股 VWAP]` 组织。例如 `{"sipVolume":{"IBIT":{"2026-12-17":[66645336,25.932316]},"ETHA":{"2026-12-17":[14276550,33.414463]},"ETHB":{"2026-12-17":[1400651,19.029659]}}}`。日线截止日不晚于对应持仓表。只录入已结束的交易日，不将当日盘中值或单一交易所数据混入。缺价可传 `null`，不能用币价、收盘价或持仓变化代替。缺报时保留可用数据并显示缺项，发布清单的 `volumeThrough` 记录各产品最后一笔行情的日期。
+
+缺少记录日报价时生成会停止，不用现价补历史。可选的 `initialQuote` 需要同时给出 `BTC`、`ETH`、`stamp`（Unix 毫秒）、`vendor` 和 `unit`。报价已完整时可省略 `--market`。
 
 日常更新不需要修改 `app.js`。`metrics.js` 供网页及生成脚本共用。`data.js` 同时提供持仓、历史价格和报价快照。版本号包含数据日期和内容摘要，同日修订也能更新缓存。提交前检查变更，仅提交公开文件，原工作簿和个人配置不随网站发布。
 

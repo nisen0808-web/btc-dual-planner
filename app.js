@@ -188,7 +188,11 @@ function edgeNote({first,last}){
 // Browser-only downloads. No upload, external assets or live quotes are needed.
 function csvCell(v){
  if(v==null)return '';
- if(typeof v==='number')return Number.isFinite(v)?v.toFixed(8).replace(/\.?0+$/,''):'';
+ if(typeof v==='number'){
+  if(!Number.isFinite(v))return '';
+  // Preserve cent-rounded USD totals without exposing binary floating-point tails.
+  return Number(v.toFixed(2))===v?String(v):v.toFixed(8).replace(/\.?0+$/,'');
+ }
  const t=String(v);
  return '"'+(/^\s*[=+@-]/.test(t)?"'":'')+t.replace(/"/g,'""')+'"';
 }
@@ -197,10 +201,14 @@ function csvText(rows,id=-1){
  const title=one?[fund.code+' 持仓',fund.code+' 日净变化']:['已披露总持仓','当日净变化','近七个可比日净变化','本月累计日变','本月持仓差','年内累计日变','年内持仓差','起始累计日变','起始持仓差',
   ...S().funds.flatMap(f=>[f.region+' '+f.code+' 持仓',f.region+' '+f.code+' 日净变化'])];
  const headers=english?['NY date','Column','Asset','Notes','USDT at 16:00 NY',...(one?[fund.code+' holdings',fund.code+' change']:['Total holdings','Daily change','7 sessions','MTD change','MTD balance difference','YTD change','YTD balance difference','Change since inception','Balance difference since inception',...S().funds.flatMap(f=>[f.code+' holdings',f.code+' daily change'])])]:common.concat(title);
- const lines=[headers,...rows.map(r=>{
+ const keys=one?traded.includes(fund.code)?[fund.code]:[]:asset==='BTC'?['IBIT']:volumeKeys.slice(1);
+ const headersStock=stockColumns(keys),seenSessions=new Set();
+ const lines=[headers.concat(headersStock),...rows.map(r=>{
   const cells=one?[r.full[id].hold,r.full[id].chg]:[r.total,r.delta,r.seven,r.month,r.monthHold,r.year,r.yearHold,r.since,r.sinceHold,...r.full.flatMap(f=>[f.hold,f.chg])];
   const note=[!r.date?'未标日期':'',r.dup?'同日多列':'',r.covered===false?'部分披露':'',...r.reasons].filter(Boolean).join(' / ');
-  return [r.date,r.col,asset,english?[r.dup?'Repeated date':'',r.covered===false?'Partial':'',r.reasons.length?'Review source column':''].filter(Boolean).join(' / '):note,priceAt(asset,r.date),...cells];
+  const stock=keys.length&&r.date&&!seenSessions.has(r.date)?stockValues(r.date,keys):headersStock.map(()=>null);
+  seenSessions.add(r.date);
+  return [r.date,r.col,asset,english?[r.dup?'Repeated date':'',r.covered===false?'Partial':'',r.reasons.length?'Review source column':''].filter(Boolean).join(' / '):note,priceAt(asset,r.date),...cells,...stock];
  })];
  return '\ufeff'+lines.map(row=>row.map(csvCell).join(',')).join('\r\n')+'\r\n';
 }
@@ -321,7 +329,7 @@ function drawDailyImage(c,note){
     header?muted:j>1?color(v):ink,header||!j?600:500,j?'right':'left'));
  };
  fields(['产品','持仓','当日','近七日'],428,true);
- const step=Math.min(50,655/Math.max(r.funds.length,1));
+ const step=Math.min(41,480/Math.max(r.funds.length,1));
  r.funds.forEach((fund,i)=>{
   const y=454+step*(i+.5);
   if(i%2)box(761,y-step/2,773,step,'#f5f8fb');
@@ -329,7 +337,8 @@ function drawDailyImage(c,note){
   const week=related.length===7&&related.every(p=>Number.isFinite(p?.hold)&&Number.isFinite(p.chg))?sumProp(related,'chg'):null;
   fields([fund.code,fund.hold,fund.hold==null?null:fund.chg,week],y);
  });
- label('— 表示未披露或不可比。持仓差按期末减基准持仓计算。',765,1122,760,17,muted);
+ stockStamp({label,box,ink,muted,blue},[r.date]);
+ label('Alpaca SIP · 成交股数 × 当日 VWAP。— 表示未披露或不可比。',765,1122,760,17,muted);
  finish(f.warning||'数据来源  ·  BTC / ETH 现货 ETF 原表      月度、年内和起始累计采用'+basis+'，下方小字提供另一口径。');
 }
 function saveDailyImage(){
@@ -629,7 +638,9 @@ function initState(){
  const resolved=dateTarget(h.get('date'),h.get('col'));
  current=resolved.row;
  english=page===0&&h.get('lang')==='en'&&!!current.date;
- lens=page===0&&current.date&&['issuer','week','month'].includes(h.get('report'))?h.get('report'):'';
+ lens=page===0&&current.date&&['issuer','week','month','volume'].includes(h.get('report'))?h.get('report'):'';
+ volSpan=['0','30','90'].includes(h.get('volspan'))?+h.get('volspan'):7;
+ volMetric=h.get('measure')==='shares'?'shares':'usd';
  issuerKey=Object.hasOwn(brandNames,h.get('issuer'))?h.get('issuer'):'blackrock';
  dateNotice=resolved.reason?resolved:null;
  issuerSpan=page===0&&h.get('issuers')==='7'?7:1;
@@ -652,6 +663,10 @@ function stateURL(){
   else followLatest=false;
   if(lens)h.set('report',lens);
   if(lens==='issuer')h.set('issuer',issuerKey);
+  if(lens==='volume'){
+   if(volSpan!==7)h.set('volspan',volSpan);
+   if(volMetric==='shares')h.set('measure','shares');
+  }
   if(english)h.set('lang','en');
   if(holdBasis)h.set('basis','hold');
   if(peerSpan!==7)h.set('peers',peerSpan);
@@ -974,7 +989,7 @@ function render(){
  }
  $('#duoChart')?._pairDispose?.();
  const reading=page===0&&(english||lens);
- $('#main').innerHTML=reading?compactHeader()+toolRow()+receiptPanel()+(dateNotice?'<p class="reportWarning">'+esc(tr(dateNotice.reason+'，当前显示 ','Selected date unavailable. Showing ')+current.date)+'</p>':'')+(lens==='issuer'?issuerPage():lens?calendarReport():englishDaily()):page===5?insightPage():page===4?duoPage():heading()+dateMessage()+quoteStrip()+(page===3?labPage():page===0?toolRow()+receiptPanel()+overview():page===1?historyTable():fundPage());
+ $('#main').innerHTML=reading?compactHeader()+toolRow()+receiptPanel()+(dateNotice?'<p class="reportWarning">'+esc(tr(dateNotice.reason+'，当前显示 ','Selected date unavailable. Showing ')+current.date)+'</p>':'')+(lens==='volume'?volumePage():lens==='issuer'?issuerPage():lens?calendarReport():englishDaily()):page===5?insightPage():page===4?duoPage():heading()+dateMessage()+quoteStrip()+(page===3?labPage():page===0?toolRow()+receiptPanel()+overview():page===1?historyTable():fundPage());
  if(reading)$('#readerDate').onchange=e=>{const d=e.target.value;if(d){if(dateSet(d).length>1){chooseDate(d);return}const pick=dateTarget(d);moveTo(pick.row,0,false,pick.reason?pick:null)}};
  $('#foot').innerHTML=`<div>数据整理与维护 <a href="https://x.com/PhyrexNi" target="_blank" rel="noopener noreferrer">@PhyrexNi</a></div><div class="row"><span>数据截至 ${S().end} · 纽约时间</span><button class="sourceBtn" data-do="help">${ico('info',15)}数据说明</button></div>`;$('#foot').className='wrap between';
  document.title=page===5?asset+' 资金分析 · '+insight.to+' | Phyrex 现货 ETF 数据库':page===4?`BTC 与 ETH 对比 · ${duo.to} | Phyrex 现货 ETF 数据库`:`${asset} · ${current.date||current.col} | Phyrex 现货 ETF 数据库`;
@@ -1007,6 +1022,9 @@ document.addEventListener('click',e=>{
   case 'periodFilter':filterPeriod(el,v);break;
   case 'home':e.preventDefault();lens='';moveTo(latest(),0,true,null,true);break;
   case 'reader':openView(v);break;
+  case 'volSpan':if([0,7,30,90].includes(i)){volSpan=i;render()}break;
+  case 'volMetric':if(['usd','shares'].includes(v)){volMetric=v;render()}break;
+  case 'stockCSV':saveStockCSV();break;
   case 'firm':openView('issuer',v);break;
   case 'language':if(!current.date){toast('请先选定日期。');break}english=!english;render();break;
   case 'appearance':night=!night;try{localStorage.setItem('etf.night',night?'1':'0')}catch{}theme();render();break;
@@ -1366,6 +1384,9 @@ function issuerSummary(one){
   for(const g of rows)lines.push(issuerName(g)+'（'+g.parts.map(p=>p.code).join(' + ')+'） '+issuerVal(g.net));
   if(a.groups.filter(g=>g.net!==0).length>rows.length)lines.push('其余机构合计 '+issuerVal(rows.reduce((v,g)=>v-Math.round(g.net*1e8),Math.round(a.net*1e8))/1e8));
  }
+ const dailyVolume=stockSummary([f.row.date]);
+ const vol=asset==='BTC'?dailyVolume[0]:dailyVolume[3];
+ if(vol.shares!=null)lines.push('当日 '+vol.symbol+' 成交 '+shareCount(vol.shares)+' 股'+(vol.usd==null?'':'，估算成交额 '+stockCash(vol.usd)+' USD')+'。');
  const focus=focusLines(one);
  for(const line of focus)lines.push(line+'。');
  if(a.offset.percent!=null&&!(a.span===7&&focus.some(x=>x.includes('抵消'))))lines.push((a.span===7?'近七个交易日':'当日')+'，'+offsetLine(a)+'。');
@@ -1707,8 +1728,114 @@ const tr=(cn,en)=>english?en:cn;
 const brandNames={blackrock:'BlackRock',fidelity:'Fidelity',grayscale:'Grayscale',bitwise:'Bitwise',vaneck:'VanEck',invesco:'Invesco Galaxy',franklin:'Franklin Templeton'};
 const firmTitle=k=>tr(duoScopes[k]?.[0],brandNames[k]);
 const actionBtn=(op,v,label,on=false)=>'<button type="button" data-do="'+op+'" data-v="'+esc(v)+'" aria-pressed="'+on+'">'+label+'</button>';
+// Daily SIP bars. Share counts are integers; price is in USD per ETF share.
+// Use integer 1e-8 dollars through aggregation. Only round displayed totals.
+const traded=['IBIT','ETHA','ETHB'],volumeKeys=[...traded,'ETHA + ETHB'];
+const sipBook=window.ETF_MARKET.sipVolume||{};
+const exchanges=[...new Set([...traded.flatMap(k=>Object.keys(sipBook[k]||{})),...['BTC','ETH'].flatMap(k=>db[k].days.filter(r=>r.covered&&r.index>0).map(r=>r.date))])].sort();
+let volSpan=7,volMetric='usd';
+function stockSummary(days,book=sipBook){
+ const dates=[...new Set(days.filter(Boolean))].sort();
+ function collect(keys){
+  let shares=0,gross=0n,bars=0,priced=0;
+  for(const d of dates)for(const k of keys){
+   const item=book[k]?.[d];
+   if(!item||!Number.isSafeInteger(item[0])||item[0]<0)continue;
+   const [qty,price]=item;
+   shares+=qty;bars++;
+   if(qty===0){priced++;continue}
+   if(!Number.isFinite(price)||price<=0)continue;
+   gross+=BigInt(qty)*BigInt(toUnits(price));priced++;
+  }
+  const required=dates.length*keys.length,complete=required>0&&bars===required&&Number.isSafeInteger(shares);
+  const ok=complete&&priced===required;
+  return {symbol:keys.join(' + '),shares:complete?shares:null,usd:ok?Number((gross+500000n)/1000000n)/100:null,
+   vwap:ok&&shares>0&&keys.length===1?Number(gross)/1e8/shares:null,bars,priced,required};
+ }
+ return [...traded.map(k=>collect([k])),collect(['ETHA','ETHB'])];
+}
+function stockDates(from,to){
+ return exchanges.filter(d=>d>=from&&d<=to);
+}
+function stockSpan(){
+ const dates=exchanges.filter(d=>d<=current.date);
+ return volSpan===0?dates:dates.slice(-volSpan);
+}
+const shareCount=n=>Number.isSafeInteger(n)?digits(n,0,0):'—';
+const stockCash=v=>Number.isFinite(v)?'$'+digits(v,2,2):'—';
+const stockPrice=v=>Number.isFinite(v)?'$'+digits(v,2,8):'—';
+function stockBlock(dates,showLink=false){
+ const items=stockSummary(dates);
+ const period=dates.length>1?dates[0]+' — '+dates.at(-1)+' · '+dates.length+tr(' 个交易日',' sessions'):dates[0]||current.date;
+ const link=showLink?actionBtn('reader','volume',tr('成交趋势与明细 ›','Volume history ›')):'';
+ const rows=items.map((v,i)=>'<div class="stockRow'+(i===3?' combined':'')+'"><strong>'+v.symbol+'</strong><span><small>'+tr('成交股数','Shares')+'</small>'+shareCount(v.shares)+'</span>'+
+  '<span class="stockPrice"><small>VWAP</small>'+(i===3?tr('分别折算','Separate VWAPs'):stockPrice(v.vwap))+'</span>'+
+  '<b><small>'+tr('估算成交额','Est. turnover')+' · USD</small>'+stockCash(v.usd)+'</b></div>').join('');
+ const gaps=items.slice(0,3).filter(v=>v.priced!==v.required||!v.required);
+ const status=!dates.length?'<div class="stockGaps">'+tr('该期间没有美股成交记录。','No US trading records for these dates.')+'</div>':gaps.length?'<div class="stockGaps">'+tr('量价完整天数 ','Priced sessions ')+gaps.map(v=>v.symbol+' '+v.priced+'/'+v.required).join(' · ')+tr('，缺项以 — 标示，不补零。',' · Dashes denote unavailable data.')+'</div>':'';
+ return '<section class="stockBlock"><div class="stockHead"><h3>'+tr('贝莱德 ETF 成交量','BlackRock ETF trading')+'</h3><span>'+esc(period)+' · NY</span>'+link+'</div>'+
+ '<div class="stockRow stockLabels"><span>'+tr('产品','Product')+'</span><span>'+tr('成交量（股）','Volume (shares)')+'</span><span>'+tr('加权均价（USD / 股）','VWAP (USD/share)')+'</span><span>'+tr('估算成交额（USD）','Est. turnover (USD)')+'</span></div>'+
+ rows+status+'<div class="stockSource">Alpaca SIP · '+tr('每天按各产品成交股数 × 当日 VWAP 估算后加总。二级市场成交额与 ETF 申赎净额分开统计。','Daily shares × VWAP for each fund, summed before rounding. Trading turnover is separate from net fund flows.')+'</div></section>';
+}
+function volumePage(){
+ const dates=stockSpan(),key=volMetric;
+ const records=dates.map(date=>({date,rows:stockSummary([date])}));
+ const points=(i,j)=>records.map(d=>({date:d.date,a:d.rows[i][key],b:d.rows[j][key]}));
+ const unit=key==='usd'?'USD':tr('股','shares');
+ const value=key==='usd'?stockCash:shareCount;
+ const title=key==='usd'?tr('逐日估算成交额','Daily estimated turnover'):tr('逐日成交股数','Daily shares traded');
+ const toolbar='<div class="stockTools"><div class="readerTabs">'+[7,30,90,0].map(n=>actionBtn('volSpan',n,n?n+tr(' 日',' days'):tr('全部','All'),volSpan===n)).join('')+'</div>'+
+ '<div class="readerTabs">'+actionBtn('volMetric','shares',tr('股数','Shares'),key==='shares')+actionBtn('volMetric','usd','USD',key==='usd')+'</div>'+
+ '<div class="readerActions">'+actionBtn('stockCSV','',tr('导出成交明细 CSV','Export CSV'))+'</div></div>';
+ const table=readerTable([tr('纽约日期','Date'),...volumeKeys],records.slice().reverse().map(d=>[d.date,...d.rows.map(v=>value(v[key]))]));
+ return '<section class="panel readerPanel stockView">'+stockBlock([current.date])+
+ '<div class="stockDivider"></div>'+toolbar+
+ (dates.length?stockBlock(dates)+seriesGraph(title,points(0,3),'IBIT','ETHA + ETHB',unit)+seriesGraph(title,points(1,2),'ETHA','ETHB',unit)+
+ '<h3>'+title+' · '+unit+'</h3>'+table:'<p>'+tr('该日及此前没有成交记录。','No sessions yet.')+'</p>')+'</section>';
+}
+function stockColumns(keys){
+ return keys.flatMap(k=>[k+tr(' 成交量(股)',' shares'),...(k===volumeKeys[3]?[]:[k+' VWAP (USD)']),k+tr(' 估算成交额(USD)',' est. turnover (USD)')]);
+}
+function stockValues(d,keys=volumeKeys){
+ const items=stockSummary([d]);
+ return items.filter(v=>keys.includes(v.symbol)).flatMap(v=>[v.shares,...(v.symbol===volumeKeys[3]?[]:[v.vwap]),v.usd]);
+}
+function saveStockCSV(){
+ const dates=stockSpan();if(!dates.length)return;
+ const lines=[[tr('纽约交易日','New York date'),...stockColumns(volumeKeys)],...dates.map(d=>[d,...stockValues(d)])];
+ const data='\ufeff'+lines.map(row=>row.map(csvCell).join(',')).join('\r\n')+'\r\n';
+ deliverFile(new Blob([data],{type:'text/csv;charset=utf-8'}),'IBIT_ETHA_ETHB_'+dates[0]+'_'+dates.at(-1)+'.csv');
+}
+function stockStamp(sheet,dates,wide=false){
+ const {label,box,ink,blue,muted}=sheet;
+ const all=stockSummary(dates);
+ if(wide){
+  box(63,966,1470,109,'#edf4f8');
+  label(tr('二级市场 · 成交股数 / 估算成交额（USD）','Market volume · Shares / estimated turnover (USD)')+'   ·   Alpaca SIP / VWAP',78,983,1390,16,muted);
+  all.forEach((v,j)=>{
+   const x=80+j*364;
+   label(v.symbol+'   '+shareCount(v.shares)+tr(' 股',' sh'),x,1014,335,18,ink,600);
+   label(stockCash(v.usd),x,1050,335,23,blue,700);
+  });
+  return;
+ }
+ const rows=asset==='BTC'?all.slice(0,1):all.slice(1);
+ box(761,945,773,149,'#edf4f8');
+ label('成交量 · 股',777,964,201,17,blue,650);
+ label('VWAP · USD / 股',1271,964,207,17,muted,550,'right');
+ label('估算成交额 · USD',1518,964,237,17,muted,550,'right');
+ rows.forEach((v,j)=>{
+  const y=rows.length===1?1016:1001+j*35;
+  label(v.symbol,777,y,146,18,ink,650);
+  label(shareCount(v.shares),1093,y,156,18,ink,600,'right');
+  label(j===2?'分别折算':stockPrice(v.vwap),1271,y,160,18,muted,550,'right');
+  label(stockCash(v.usd),1518,y,232,19,blue,700,'right');
+ });
+ if(rows.length===1)label('美股二级市场成交额与基金净申赎分开统计。',777,1067,715,16,muted);
+}
+
 function toolRow(){
- const pages=[['',tr('日报','Daily')],['issuer',tr('机构','Issuers')],['week',tr('周报','Week')],['month',tr('月报','Month')]];
+ const pages=[['',tr('日报','Daily')],['volume',tr('成交量','Volume')],['issuer',tr('机构','Issuers')],['week',tr('周报','Week')],['month',tr('月报','Month')]];
  return '<div class="readerTools"><div class="readerTabs">'+pages.map(([v,t])=>actionBtn('reader',v,t,lens===v)).join('')+'</div><div class="readerModes">'+
  actionBtn('language','',tr('English','中文'),english)+actionBtn('appearance','',night?tr('浅色','Light'):tr('深色','Dark'),night)+'</div></div>';
 }
@@ -1718,7 +1845,7 @@ function theme(){
  root.dataset.night=night?'1':'0';root.lang=english?'en':'zh-CN';
 }
 function openView(view,k){
- if(!['','week','month','issuer'].includes(view))return;
+ if(!['','week','month','issuer','volume'].includes(view))return;
  if(k&&Object.hasOwn(brandNames,k))issuerKey=k;
  if(view&&!current.date){toast(tr('请选择有日期的记录。','Choose a dated record.'));return}
  close();lens=view;reviewJump=true;render();window.scrollTo(0,0)
@@ -1737,7 +1864,8 @@ function serializedData(){
 }
 let receipt={state:'pending'},checkSequence=0,localDigest='';
 function matchesRelease(m,hash){
- return m?.version===hash&&Number.isFinite(Date.parse(m.updated))&&['BTC','ETH'].every(a=>{
+ return m?.version===hash&&Number.isFinite(Date.parse(m.updated))&&
+  traded.every(k=>m.volumeThrough?.[k]===(Object.keys(sipBook[k]||{}).at(-1)??null))&&['BTC','ETH'].every(a=>{
   const r=db[a].days.at(-1),s=m.sheets?.[a];
   return s&&s.count===db[a].days.length&&s.column===r.col&&s.date===r.date&&s.total===r.total&&s.delta===r.delta&&
    s.held===r.p.filter(p=>p[0]!=null).length&&s.complete===r.p.filter(p=>p.every(Number.isFinite)).length;
@@ -1756,7 +1884,7 @@ function statusBody(){
  }).join('');
  const dates=db.BTC.end===db.ETH.end?db.BTC.end:'BTC '+db.BTC.end+' / ETH '+db.ETH.end;
  return '<summary><span>'+tr('最新披露 ','Latest ')+dates+'</span> <span class="checkBadge '+state+'">'+label+'</span>'+(time?'<span>'+tr('数据更新 ','Updated ')+time+'</span>':'')+'</summary>'+
- '<div class="receiptRows">'+rows+'<div>'+tr('核对当前数据与网站发布清单。完整度按当日列示的产品统计，披露日期为纽约时间。','The loaded data are checked against the published manifest. Coverage uses listed products. Dates are in New York time.')+
+ '<div class="receiptRows">'+rows+'<div><small>'+tr('成交数据截至 ','Volume through ')+traded.map(k=>k+' '+esc(Object.keys(sipBook[k]||{}).at(-1)||'—')).join(' · ')+'</small>'+tr('核对当前数据与网站发布清单。完整度按当日列示的产品统计，披露日期为纽约时间。','The loaded data are checked against the published manifest. Coverage uses listed products. Dates are in New York time.')+
  (success?' · '+esc(info.version):'')+' '+actionBtn('verifyNow','',tr('重新核对','Retry'))+(stale?actionBtn('reloadSite','',tr('刷新页面','Reload')):'')+'</div></div>';
 }
 function receiptPanel(){return '<details id="receipt" class="receipt" '+(receipt.state==='stale'?'open':'')+'>'+statusBody()+'</details>'}
@@ -1885,6 +2013,7 @@ function issuerPage(){
  '<h2>'+tr('同一机构的双币资金偏好','BTC and ETH by issuer')+'</h2><p>'+esc(codes)+' · '+p.n+'/'+peerSpan+tr(' 日有效',' valid sessions')+'</p>'+
  metricBand([['BTC · USDT',p.BTC?.shown.net,flowFundName(issuerKey,'BTC')],['ETH · USDT',p.ETH?.shown.net,flowFundName(issuerKey,'ETH')]])+
  seriesGraph(tr('逐日净变化估值','Estimated daily net change'),p.daily,'BTC','ETH','USDT')+
+ (issuerKey==='blackrock'?stockBlock(stockDates(from,to),true):'')+
  '<p>'+diffText+' '+tr('占比分母为各机构区间净变化绝对值之和。缺值断线，持仓差异保留原表日变。','Shares use the sum of absolute net changes. Gaps remain blank. Reported changes take priority over balance differences.')+'</p>'+quality+
  '<div class="readerActions">'+actionBtn('firmPNG','',tr('保存双图','Save charts'))+actionBtn('firmCSV','','CSV')+'</div>'+
  '<details class="readerNotes"><summary>'+tr('核对每日记录','Daily breakdown')+'</summary>'+readerTable([tr('纽约日期','NY date'),asset,name,tr('其余机构','Others'),'BTC · USDT','ETH · USDT'],data.map(d=>[d.date,d.a,d.own,d.b,d.btc,d.eth]))+'</details></section>';
@@ -1958,6 +2087,8 @@ function periodReport(kind=lens){
   tr('累计日变 ','Reported change ')+(net==null?'—':issuerVal(net))+' '+asset+' · '+tr('增持 ','Up ')+up.length+' / '+tr('减持 ','Down ')+down.length+' / '+tr('持平 ','Flat ')+(valid.length-up.length-down.length)];
  if(amount)summary.push(tr('机构净变化绝对值最大 · ','Largest issuer change · ')+amount+tr('，其余合计 ',', others ')+issuerVal(top.rest)+' '+asset);
  if(hi||lo)summary.push([[hi,tr('最大增持','Largest increase')],[lo,tr('最大减持','Largest decrease')]].filter(([d])=>d).map(([d,t])=>t+' '+d.date+(d.dup?' '+d.col:'')+' '+issuerVal(d.delta)).join(' · '));
+ const volume=stockSummary(weekly||monthly?stockDates(start,to):[to])[asset==='BTC'?0:3];
+ if(volume.shares!=null)summary.push(volume.symbol+' · '+shareCount(volume.shares)+tr(' 股',' shares')+(volume.usd==null?'':tr(' · 估算成交额 ',' · Est. turnover ')+stockCash(volume.usd)+' USD'));
  if(flags.length)summary.push(flags.join(' · '));
  const points=rows.map(r=>({date:r.date+(r.dup?' '+r.col:''),a:r.index>0?r.delta:null}));
  return {title,range,start,to,from,rows,flags,net,hi,lo,up:up.length,down:down.length,amount,model,top,points,summary:summary.join('\n')};
@@ -1974,6 +2105,7 @@ function calendarReport(){
  metricBand([[tr('累计日变','Reported change'),p.net,asset],[tr('期末持仓','Closing holdings'),current.total,asset,false],[tr('最大增持','Largest increase'),p.hi?.delta,p.hi?.date],[tr('最大减持','Largest decrease'),p.lo?.delta,p.lo?.date]])+
  '<p>'+tr('增持 '+p.up+' 条，减持 '+p.down+' 条。','Up '+p.up+' / down '+p.down+'. ')+(p.top?tr('按净变化绝对值，','Largest change · ')+esc(p.amount)+tr(' 排首位，其余机构合计 ',', all other issuers ')+issuerVal(p.top.rest)+' '+asset:'')+'</p>'+
  (p.flags.length?'<p class="reportWarning">'+esc(p.flags.join(' · '))+'</p>':'')+
+ stockBlock(stockDates(p.start,p.to),true)+
  seriesGraph(tr('逐日净变化','Daily changes'),p.points,asset,'',asset)+table+
  '<details class="readerNotes"><summary>'+tr('逐日明细','Daily records')+'</summary>'+readerTable([tr('纽约日期','Date'),tr('原列','Column'),tr('持仓','Holdings'),tr('净变化','Change')],p.rows.map(r=>[r.date,r.col,digits(r.total,2,8),r.delta]))+'</details></section>';
 }
@@ -1998,12 +2130,13 @@ function drawPeriodImage(c,p){
  label(tr('区间净变化','Net change'),1160,758,300,20,muted,500,'right');
  label(tr('剔除后其余合计','Remaining issuers'),1500,758,300,20,muted,500,'right');
  if(p.model)p.model.groups.slice(0,5).forEach((g,i)=>{
-  const y=816+i*54;
-  if(i%2===0)box(64,y-25,1468,50,'#f2f6fb');
+  const y=796+i*37;
+  if(i%2===0)box(64,y-17,1468,35,'#f2f6fb');
   label((english?'':issuerName(g)+'  /  ')+g.parts.map(f=>f.code).join(' + '),78,y,752,22,ink,600);
   label(num(g.net,true),1160,y,300,22,color(g.net),650,'right');
   label(num(g.rest,true),1500,y,295,22,color(g.rest),650,'right');
  });else label(tr('区间披露范围或产品不连续，暂停机构排名。','Incomplete coverage, ranking withheld.'),81,909,1300,23,muted);
+ stockStamp(sheet,daily?[current.date]:stockDates(p.start,p.to),true);
  sheet.finish(p.flags.join(' · ')||tr('截至所选纽约日期，逐笔累计独立日变，不计入初始持仓。单位 ','Changes through the selected New York date, excluding initial balances. Unit ')+asset);
 }
 function savePeriodImage(){
@@ -2019,6 +2152,7 @@ function englishDaily(){
  return '<section class="panel readerPanel"><div class="between readerInfo"><h2>'+asset+' Spot ETF · '+current.date+'</h2>'+reportActions()+'</div><p>New York · '+esc(regionEN(f.scope))+' · '+esc(current.col)+'</p>'+balances+signalLine(f)+
  '<p>Offset between issuers · Daily '+rate(groups.single)+' / 7 sessions '+rate(week)+'. The smaller side is divided by the larger side.</p>'+
  (f.warning?'<p class="reportWarning">Limited history or changes in coverage. Non-comparable periods are left blank.</p>':'')+
+ stockBlock([current.date],true)+
  '<h3>Issuer comparison</h3><div class="readerSelector">'+keys+'</div>'+
  (selected?'<p>Top issuer by absolute change · '+selected.span+' session(s) · '+esc(selected.groups[0].parts.map(p=>p.code).join(' + '))+' '+issuerVal(selected.groups[0].net)+' '+asset+'</p>':'')+
  '<h3>Products · '+asset+'</h3>'+readerTable(['Ticker','Holdings','Daily','7 sessions'],current.funds.map(p=>[p.code,digits(p.hold,2,8),p.chg,fullChanges(current,p.id,7)]))+
@@ -2045,7 +2179,7 @@ function dailyCard(){
 }
 function overview(){
  const live=inlineLayout?.view===panelPref(),p=live?inlineLayout:panelPref();
- return (live?layoutTools():panelBar())+msg()+(live?'':dailyCard())+(live?'':basisControls())+customStats()+(live?'':peerPanel())+`<div class="workGrid ${p.compact?'tight':''} ${live?'layoutEditing':''}">${p.items.map(({key,w,height},i)=>{
+ return (live?layoutTools():panelBar())+msg()+(live?'':dailyCard())+(live||!current.date?'':'<section class="panel stockHome">'+stockBlock([current.date],true)+'</section>')+(live?'':basisControls())+customStats()+(live?'':peerPanel())+`<div class="workGrid ${p.compact?'tight':''} ${live?'layoutEditing':''}">${p.items.map(({key,w,height},i)=>{
   let s=widgetBody(key);
   if(!['shares','table','trend'].includes(key))s=`<section class="panel">${s}</section>`;
   if(live)s=layoutTile(p.items[i],i)+s.replace('<section ','<section inert ');

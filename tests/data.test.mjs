@@ -261,3 +261,20 @@ test('发布清单与 BTC、ETH 实际日期、原列、完整度及金额相符
    held:r.p.filter(([h])=>finite(h)).length,complete:r.p.filter(([h,d])=>finite(h)&&finite(d)).length});
  }
 });
+
+test('SIP 日线只包含整数股数和有效 VWAP，日线截止日期与发布清单一致',()=>{
+ const release=JSON.parse(read('release.json'));
+ const first={IBIT:'2024-01-11',ETHA:'2024-07-23',ETHB:'2026-03-12'};
+ for(const [k,d] of Object.entries(first)){
+  const map=market.sipVolume[k],dates=Object.keys(map);
+  assert.equal(dates[0],d);
+  assert.equal(dates.at(-1),release.volumeThrough[k]);
+  assert.ok(dates.at(-1)<=db[k==='IBIT'?'BTC':'ETH'].days.at(-1).date);
+  for(const [i,date] of dates.entries()){
+   assert.ok(!i||date>dates[i-1]);
+   const [qty,vwap]=map[date];
+   assert.ok(Number.isSafeInteger(qty)&&qty>=0);
+   assert.ok(vwap===null||Number.isFinite(vwap)&&vwap>0);
+  }
+ }
+});

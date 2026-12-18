@@ -983,7 +983,7 @@ function extraCharts(){
 test('双币走势及中英文报告图按尺寸检查文字、水印、坐标和单日边界',()=>run(extraCharts));
 
 function checkManifest(){
- const m={version:'abc',updated:'2026-12-19T00:00:00Z',sheets:{}};
+ const m={version:'abc',updated:'2026-12-19T00:00:00Z',sheets:{},volumeThrough:Object.fromEntries(traded.map(k=>[k,Object.keys(sipBook[k]).at(-1)]))};
  for(const a of ['BTC','ETH']){
   const q=db[a].days.at(-1);
   m.sheets[a]={date:q.date,column:q.col,count:db[a].days.length,total:q.total,delta:q.delta,
@@ -1002,3 +1002,64 @@ test('网页参与验真的公开数据序列化与构建文件完全相同',()=
  const fresh=require('node:vm').runInThisContext('(function(){return '+src.slice(0,-1)+'})')();
  assert.equal(fresh,contents);
 });
+
+function stockMath(){
+ const day='2026-12-17',items=stockSummary([day]);
+ assert.deepEqual(items.map(x=>x.shares),[66645336,14276550,1400651,15677201]);
+ assert.deepEqual(items.map(x=>x.usd),[1728267913.08,477043251.74,26653910.91,503697162.65]);
+ assert.deepEqual(items.map(x=>stockPrice(x.vwap)),['$25.932316','$33.414463','$19.029659','—']);
+ assert.deepEqual(stockSummary([day,day]),items);
+ const week=stockSummary(stockDates('2026-12-09',day));
+ assert.deepEqual(week.map(x=>x.usd),[12897667199.23,2107377285.21,147969328.76,2255346613.97]);
+ const before=stockSummary(['2026-03-11']);
+ assert.ok(before[1].usd>0);assert.equal(before[2].shares,null);assert.equal(before[3].usd,null);
+ const fixture={IBIT:{a:[0,null]},ETHA:{a:[1,1.005]},ETHB:{a:[1,2.005]}};
+ const values=stockSummary(['a'],fixture);
+ assert.equal(values[0].shares,0);assert.equal(values[0].usd,0);assert.equal(values[0].vwap,null);
+ assert.equal(values[1].usd,1.01);assert.equal(values[2].usd,2.01);assert.equal(values[3].usd,3.01);
+ fixture.ETHB.a=[1,null];const partial=stockSummary(['a'],fixture);
+ assert.equal(partial[2].shares,1);assert.equal(partial[2].usd,null);assert.equal(partial[3].shares,2);assert.equal(partial[3].usd,null);
+ delete fixture.ETHB.a;assert.equal(stockSummary(['a'],fixture)[3].shares,null);
+ assert.equal(stockSummary(['a','b'],fixture)[1].usd,null);
+ assert.ok(stockSummary([]).every(x=>x.usd==null&&x.shares==null));
+ for(const k of traded)for(const [date,[shares,vwap]] of Object.entries(sipBook[k])){
+  const item=stockSummary([date])[traded.indexOf(k)];
+  assert.equal(item.shares,shares);
+  if(shares>0&&vwap!=null)assert.ok(Math.abs(item.usd-vwap*shares)<.00501);
+  else assert.equal(item.usd,shares===0?0:null);
+ }
+}
+test('SIP 股数按各自 VWAP 换算，先加总再取分，空值、休市和零值分别处理',()=>run(stockMath));
+function stockViews(){
+ location.hash='#asset=ETH&date=2026-12-17&report=volume';initState();stateURL();
+ assert.equal(lens,'volume');assert.equal(stockSpan().length,7);
+ assert.match(volumePage(),/503,697,162\.65/);assert.match(volumePage(),/25\.932316/);
+ assert.match(overview(),/66,645,336/);assert.match(issuerPage(),/2,255,346,613\.97/);
+ const click=listeners.click.findLast(fn=>fn.toString().includes("case 'volMetric'"));
+ const act=(op,v)=>{const el={dataset:{do:op,v},closest:()=>el};click({target:el})};
+ render=()=>stateURL();
+ act('volSpan','30');act('volMetric','shares');initState();
+ assert.equal(volSpan,30);assert.equal(volMetric,'shares');assert.equal(stockSpan().at(-1),'2026-12-17');
+ assert.match(location.hash,/report=volume/);assert.match(volumePage(),/逐日成交股数/);
+ act('volSpan','0');assert.ok(stockSpan().length>700);
+ english=true;assert.match(volumePage(),/Daily shares traded/);
+ english=false;act('volSpan','7');
+ const labels=[],ctx={fillRect(){},save(){},restore(){},fillText(s){labels.push(s)}};
+ drawDailyImage(ctx,dailyNotes(asset,current).one);
+ assert.ok(labels.includes('$503,697,162.65'));assert.ok(labels.includes('14,276,550'));
+ const ethCSV=csvText([current]);
+ assert.match(ethCSV,/ETHA \+ ETHB 估算成交额/);assert.match(ethCSV,/503697162\.65/);
+ assert.match(csvText([current],2),/14276550,33\.414463,477043251\.74/);
+ lens='week';assert.match(calendarReport(),/贝莱德 ETF 成交量/);
+ assert.match(periodReport().summary,/USD/);
+ asset='BTC';current=dateSet('2026-12-17')[0];labels.length=0;
+ drawDailyImage(ctx,dailyNotes(asset,current).one);
+ assert.ok(labels.includes('$1,728,267,913.08'));assert.ok(labels.includes('66,645,336'));
+ const twin=dateSet('2025-04-02');
+ const shares=String(sipBook.IBIT['2025-04-02'][0]);
+ assert.equal(csvText(twin).split(shares).length-1,1);
+ assert.equal(stockDates('2025-04-01','2025-04-02').length,2);
+ assert.deepEqual(stockDates('2024-05-27','2024-05-27'),[]);
+ assert.doesNotMatch(stockBlock(['2024-05-27']),/NaN|undefined|Infinity/);
+}
+test('成交量页分享与切换，日报图、机构、周报和历史明细匹配，同日两列只导出一次成交量',()=>run(stockViews));

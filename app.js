@@ -2175,13 +2175,23 @@ function englishDaily(){
  '<div class="readerActions">'+actionBtn('enCSV','','Download history CSV')+'</div></section>';
 }
 
+function originalReport(a,row){
+ if(row.dup||!/^\d{4}-\d\d-\d\d$/.test(row.date)||!['BTC','ETH'].includes(a))return '';
+ const d=row.date;
+ let revision;
+ try{revision=JSON.parse($('#daily-archive')?.textContent||'{}')[a+'-'+d]}catch{return ''}
+ if(!/^[0-9a-f]{12}$/.test(revision))return '';
+ const href='reports/'+d+'/'+a+'-ETF-'+d+'.png?v='+revision;
+ return '<a class="btn micro originalReport" download="'+a+'_现货ETF日报_'+d+'.png" href="'+href+'" target="_blank" rel="noopener" title="原版六图日报 · 月内、年内及上市以来按持仓差计算">下载原版日报</a>';
+}
 function dailyCard(){
  const notes=dailyNotes(asset,current);
  if(!notes)return '';
  const {one:{title,paragraphs,f,omissionLine,comparisonLine,productLine},both}=notes;
  const meta=asset+' · '+f.row.date+' · '+f.scope+' · '+f.row.col+' 列';
  const chart=issuerPanel(notes.one),highlight=dailyFocus(notes.one);
- const picture=button('reportPNG','保存日报图','','soft micro');
+ const original=originalReport(asset,current),simple=button('reportPNG','保存简图','','soft micro','title="按当前口径及机构周期导出看板简图"');
+ const picture=original||simple;
  const rest=notes.one.rankLine?rankCheck(notes.one):'';
  const body=paragraphs.filter(s=>s!==notes.one.rankLine).map(s=>'<p>'+esc(s)+'</p>').join('');
  const digest=chart?button('copyDigest','复制摘要','copy','plain micro','title="日期、总持仓、净变化和当前所选期间的前三家机构"'):'';
@@ -2192,6 +2202,7 @@ function dailyCard(){
   (rest?'<details class="longNote"><summary>历史排名与样本</summary>'+rest+'</details>':'')+'</div>'+
   (f.warning?'<p class="dailyCaution">'+esc(f.warning)+'</p>':'')+'</div>'+chart+'</div>'+
   (f.window.length===7?'<details class="briefAudit"><summary><span>近七个交易日 <b class="'+cl(f.net)+'">'+issuerVal(f.net)+' '+asset+'</b></span><span>明细与试算</span></summary>'+
+    (original?'<p>原版日报的月内、年内及上市以来变化按持仓差计算。按当前看板设置导出可选 '+simple+'</p>':'')+
     dailyCheck(f,omissionLine)+periodAudit(f,comparisonLine,productLine)+'</details>':'')+'</section>'
 }
 function overview(){

@@ -1092,3 +1092,25 @@ test('研究、成交及报告导出使用相同选中日',()=>run(function sele
  }
  assert.match(dailyNotes(asset,current).one.text,/9,994,019 股/);
 }));
+test('原版日报按币种和日期下载，保留看板简图，缺档或重复日期不串图',()=>{
+ const html=fs.readFileSync(join(root,'index.html'),'utf8');
+ const manifest=html.match(/<script id="daily-archive" type="application\/json">([^<]*)<\/script>/)[1];
+ for(const a of ['BTC','ETH']){
+  const png=fs.readFileSync(join(root,'reports','2026-12-18',a+'-ETF-2026-12-18.png'));
+  assert.equal(JSON.parse(manifest)[a+'-2026-12-18'],require('node:crypto').createHash('sha256').update(png).digest('hex').slice(0,12));
+ }
+ const query=document.querySelector;
+ document.querySelector=s=>s==='#daily-archive'?{textContent:manifest}:query(s);
+ try{run(function archivedReports(){
+  initState();
+  for(asset of ['BTC','ETH']){
+   current=dateSet('2026-12-18')[0];
+   const html=dailyCard();
+   assert.ok(html.includes('href="reports/2026-12-18/'+asset+'-ETF-2026-12-18.png?v='));
+   assert.ok(html.includes('download="'+asset+'_现货ETF日报_2026-12-18.png"'));
+   assert.match(html,/保存简图/);
+   assert.equal(originalReport(asset,{...current,dup:true}),'');
+   assert.equal(originalReport(asset,{date:'1999-01-01'}),'');
+  }
+ })}finally{document.querySelector=query}
+});

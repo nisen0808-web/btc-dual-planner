@@ -1948,8 +1948,10 @@ dialog.orgDialog{width:34rem;max-width:calc(100vw - 20px)}
 .dailyMeta .watchMode,.watchMode{display:flex;align-items:center;flex-wrap:wrap;gap:6px}
 .dailyMeta .watchMode span{font-size:.78rem;color:#4b6479}
 .watchMode .btn.btn{color:#205b86;text-decoration:underline;text-underline-offset:3px}
-.dailyButtons [data-do=reportPNG].btn{background:#20577b;color:white}
-.dailyButtons [data-do=reportPNG]:hover{background:#173e59}
+.dailyButtons [data-do=reportPNG].btn,.dailyButtons a.originalReport.btn{background:#20577b;color:white}
+.dailyButtons [data-do=reportPNG]:hover,.dailyButtons a.originalReport.btn:hover{background:#173e59}
+.dailyButtons a.originalReport.btn{display:inline-flex;align-items:center;justify-content:center;text-align:center;min-height:40px;padding:4px 8px;text-decoration:none;line-height:1.35;min-width:0}
+html[data-night="1"] #main .dailyButtons a.originalReport.btn{color:white!important;background:var(--selected)!important}
 .todayFocus{display:flex;gap:4px 10px;flex-wrap:wrap;margin:8px 0 6px}
 .todayFocus span{padding:4px 9px;border-radius:5px;background:#edf5fc;color:#225778;font-size:.84rem;line-height:1.5;font-weight:600}
 .longNote>summary,.peerCompare>summary{cursor:pointer;color:var(--main);font-weight:600}

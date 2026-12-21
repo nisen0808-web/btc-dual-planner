@@ -1,5 +1,5 @@
 // Run with Node 20+. The optional workbook adapter uses only Python's standard library.
-import { readFileSync, writeFileSync, renameSync, rmSync, existsSync } from 'node:fs';
+import { readFileSync, writeFileSync, renameSync, rmSync, existsSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join, resolve } from 'node:path';
 import { execFileSync } from 'node:child_process';
@@ -132,6 +132,22 @@ for(const a of assets)metrics.enrich(a,data[a].days,data[a].funds);
 Object.assign(outputs,renderDocs(data,read('README.md'),market));
 
 let html=read('index.html');
+// List only published, unambiguous daily reports. Version the PNGs independently of market data.
+const archived={},reports=join(root,'reports');
+for(const date of (existsSync(reports)?readdirSync(reports):[]).sort()){
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(date))continue;
+  for(const a of assets){
+    const file=join(reports,date,a+'-ETF-'+date+'.png');
+    if(!existsSync(file)||data[a].days.filter(r=>r.date===date).length!==1)continue;
+    const png=readFileSync(file);
+    check(png.length>24&&png.subarray(0,8).toString('hex')==='89504e470d0a1a0a'&&
+      png.readUInt32BE(16)===3200&&png.readUInt32BE(20)===2440,'Invalid report PNG '+file);
+    archived[a+'-'+date]=hash(png);
+  }
+}
+const manifest=/<script id="daily-archive" type="application\/json">[^<]*<\/script>/;
+check(manifest.test(html),'Missing daily archive in index.html');
+html=html.replace(manifest,'<script id="daily-archive" type="application/json">'+json(archived)+'</script>');
 for(const file of ['data.js','metrics.js','daily.js','app.js','style.css','volume-study.js','volume-study.css','research.js','research-view.js','research-view.css']){
   const version=(file==='data.js'?assets.map(a=>data[a].days.at(-1).date).sort().at(-1)+'-':'')+hash(outputs[file]??read(file));
   const pattern=new RegExp('((?:href|src)="'+file.replace('.','\\.')+')(?:\\?v=[^"]*)?"','g');

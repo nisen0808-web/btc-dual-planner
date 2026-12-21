@@ -11,7 +11,7 @@ const {createCanvas}=require('@napi-rs/canvas');
 
 const {values:opts}=parseArgs({options:{
   date:{type:'string'},out:{type:'string',default:'../reports'},
-  issuers:{type:'string',default:'1'},basis:{type:'string',default:'sum'}
+  issuers:{type:'string',default:'1'},basis:{type:'string',default:'hold'}
 }});
 if(!['1','7'].includes(opts.issuers)||!['sum','hold'].includes(opts.basis))
   throw Error('Expected --issuers 1|7 and --basis sum|hold');
@@ -70,9 +70,9 @@ function render(asset){
 const output=['BTC','ETH'].map(render);
 mkdirSync(target,{recursive:true});
 for(const {result,png} of output){
-  const file=result.asset+'_现货ETF日报_'+date+'.png';
+  const file=result.asset+'_现货ETF看板简图_'+date+'.png';
   writeFileSync(join(target,file),png);
   const {brief,...figures}=result;
-  writeFileSync(join(target,result.asset+'_现货ETF简介_'+date+'.txt'),brief+'\n','utf8');
+  writeFileSync(join(target,result.asset+'_现货ETF看板摘要_'+date+'.txt'),brief+'\n','utf8');
   console.log(file,JSON.stringify(figures));
 }

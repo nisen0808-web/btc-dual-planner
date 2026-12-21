@@ -1,0 +1,38 @@
+.issuerImpact.panel{margin:12px 0;padding:16px 20px;line-height:1.5;color:var(--ink);overflow-wrap:anywhere}
+.issuerImpact :is(.impactHead,.impactTools,.impactChoices,.impactChoices>div,.impactParts){display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.issuerImpact .impactHead{justify-content:space-between;gap:6px 12px}
+.issuerImpact .impactHead>div:first-child{display:flex;align-items:baseline;gap:2px 12px;flex-wrap:wrap}
+.issuerImpact h2{color:var(--ink);font-size:1.06rem;font-weight:650;margin:0}
+.issuerImpact :is(small,.impactChoices>span,.impactStatus,.impactParts){color:var(--sub);font-size:.81rem}
+.issuerImpact button{min-height:34px;padding:4px 11px;border-radius:7px;font-size:.84rem;font-weight:550;color:var(--main);white-space:normal;line-height:1.4}
+.issuerImpact button:enabled:hover{background:var(--hover)}
+.issuerImpact button[aria-pressed=true],.issuerImpact button[aria-pressed=true]:hover{background:var(--selected);color:white}
+.issuerImpact button[aria-disabled=true]{cursor:default}
+.issuerImpact .impactTools [role=group]{display:flex;background:var(--mist);padding:2px;border-radius:8px}
+.issuerImpact .impactTools [role=group] button{min-height:30px}
+.issuerImpact [data-impact=copy],.issuerImpact .impactChoices button{border:1px solid var(--line)}
+.issuerImpact .impactChoices{margin:12px 0}
+.issuerImpact .impactChoices>div{flex-basis:100%}
+.issuerImpact .impactChoices>span{margin-right:4px}
+.issuerImpact .impactChoices [data-impact=multi]{margin-left:6px;border-color:transparent}
+.issuerImpact .impactValues{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.issuerImpact .impactValues>div{background:var(--mist);border-radius:8px;padding:10px 14px;display:flex;flex-direction:column;gap:2px;justify-content:space-between}
+.issuerImpact .impactValues>div:last-child{border-left:3px solid var(--main)}
+.issuerImpact .impactValues span{display:flex;align-items:center;gap:2px 8px;flex-wrap:wrap;font-size:.88rem;font-weight:600}
+.issuerImpact .impactValues em{font-size:.8rem;font-weight:500;color:var(--main);font-style:normal}
+.issuerImpact .impactValues b{font-size:calc(1.28rem * var(--values,1));font-variant-numeric:tabular-nums}
+.issuerImpact .impactParts{gap:2px 14px;margin-top:9px}
+.issuerImpact .impactParts b{font-weight:600}
+.issuerImpact .impactStatus:not(:empty),.issuerImpact>small{display:block;margin-top:8px}
+.issuerImpact textarea{width:100%;min-height:8em;padding:8px;display:block;background:var(--sheet);color:var(--ink);border:1px solid var(--line);border-radius:5px}
+@media(max-width:760px){
+ .issuerImpact.panel{padding:14px}
+ .issuerImpact button,.issuerImpact .impactTools [role=group] button{min-height:40px;padding-inline:9px}
+ .issuerImpact .impactValues{grid-template-columns:minmax(0,1fr);gap:5px}
+ .issuerImpact .impactValues>div{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:0 8px;padding:8px 10px}
+ .issuerImpact .impactValues b{font-size:calc(1.05rem * var(--values,1));text-align:right;grid-row:1/3;grid-column:2;max-width:12ch}
+ .issuerImpact .impactValues small{grid-column:1}
+ .issuerImpact .impactChoices{margin:8px 0;gap:5px}
+ .issuerImpact .impactChoices>span{margin-right:0}
+ .issuerImpact .impactChoices [data-impact=multi]{margin-left:0}
+}

@@ -104,8 +104,8 @@ function views(){
  assert.match(pick('2024-05-28'),/\+0\.29%/);
  assert.match(pick('2024-06-05'),/\+2\.68%/);
  const unit=pick('2025-09-30');
- assert.match(unit,/\+29,726\.65/);
- assert.match(unit,/持仓差 −33,205\.78/);
+ assert.match(unit,/<b>−33,205\.78<\/b>/);
+ assert.match(unit,/累计日变 \+29,726\.65/);
  pick('2025-09-22');
  assert.equal(current.full.find(x=>x.code==='DEFI').chg,null);
  assert.equal(current.full.find(x=>x.code==='DEFI').rawChange,-178);
@@ -765,7 +765,7 @@ function overviewTools(){
  }finally{S().days.pop()}
  pickDate(dateSet('2026-12-17')[0]);assert.equal(followLatest,false);
  act('dayBasis','hold');assert.match(location.hash,/basis=hold/);assert.match(customStats(),/累计日变/);
- act('dayBasis','sum');assert.doesNotMatch(location.hash,/basis=/);
+ act('dayBasis','sum');assert.match(location.hash,/basis=sum/);
  assert.match(act('peerSpan','30').outerHTML,/2026-11-05/);assert.match(location.hash,/peers=30/);
  initState();assert.equal(peerSpan,30);
  const focus=dailyFocus(dailyNotes(asset,current).one);
@@ -780,6 +780,33 @@ function overviewTools(){
  }finally{issuerView=old}
 }
 test('总览书签跟随新增记录、手动锁定、切换口径与摘要去零',()=>run(overviewTools));
+test('原版口径默认为持仓差，分享还原选项，历史排序和年内累计同步',()=>run(function basisChecks(){
+ const expected={BTC:['−35,136.68','−146,001.01','+529,615.26'],ETH:['−142,110.99','−1,103,107.85','+1,932,688.00']};
+ const cumulative={BTC:['−35,135.52','−145,956.46','+523,790.22'],ETH:['−142,109.74','−1,103,068.99','+1,931,967.03']};
+ panelPref().metrics=['delta','seven','month','year','since'];
+ for(const code of ['BTC','ETH']){
+  for(const mode of ['','hold','sum','unknown']){
+   location.hash='#asset='+code+'&date=2026-12-18'+(mode?'&basis='+mode:'');
+   initState();stateURL();
+   const holding=mode!=='sum',values=holding?expected[code]:cumulative[code];
+   assert.equal(holdBasis,holding);
+   assert.ok(screenURL().includes('basis='+(holding?'hold':'sum')));
+   const html=customStats();
+   for(const v of values)assert.ok(html.includes('<b>'+v+'</b>'),code+' '+mode+' '+v);
+   assert.ok(lower().includes(values[1])&&lower().includes(values[2]));
+   assert.equal(cardMetric(current,'seven'),current.seven);
+   assert.equal(cardMetric(current,'delta'),current.delta);
+   assert.match(basisControls(),/原版日报按持仓差/);
+   page=1;historySort='month';historyDesc=true;stateURL();
+   assert.ok(detailURL().includes('basis='+(holding?'hold':'sum')));
+   initState();assert.equal(holdBasis,holding);
+   const key=holding?'monthHold':'month';
+   const amounts=historyItems(false).map(x=>x[key]).filter(Number.isFinite);
+   assert.deepEqual(amounts,[...amounts].sort((a,b)=>b-a));
+   assert.ok(historyTable().includes(holding?'月内持仓差':'月内累计日变'));
+  }
+ }
+}));
 
 function peerChecks(){
  const end='2026-12-17';
@@ -826,7 +853,7 @@ function exportChecks(){
   drawn.length=0;marks.length=0;height=1220;
   const note=dailyNotes(asset,current).one;
   drawDailyImage(ctx,note);
-  assert.ok(drawn.includes(asset+' 现货 ETF 日报'));
+  assert.ok(drawn.includes(asset+' 现货 ETF 看板简图'));
   assert.ok(marks.some(([x,y,opacity])=>x===800&&y>500&&y<700&&opacity<.08));
   assert.ok(drawn.includes(asset==='BTC'?'−2,137.53':'+23,691.52'));
   for(const fund of current.funds)assert.ok(drawn.includes(fund.code));
@@ -1113,4 +1140,27 @@ test('原版日报按币种和日期下载，保留看板简图，缺档或重�
    assert.equal(originalReport(asset,{date:'1999-01-01'}),'');
   }
  })}finally{document.querySelector=query}
+});
+test('同日简介、双币复制、详细数据及机构贡献分别取正确内容',()=>{
+ const old=window.ETF_EDITORIALS,previous=window.ETF_IMPACT;
+ try{
+  require('../editorials.js');
+  window.ETF_IMPACT=require('../issuer-impact.js');
+  run(function combinedView(){
+   location.hash='#asset=ETH&date=2026-12-18&issuers=7';initState();
+   const day=window.ETF_EDITORIALS[current.date];
+   const note=dailyNotes(asset,current),html=dailyCard();
+   assert.equal(note.one.text,day.ETH);
+   assert.equal(note.both,day.BTC+'\n\n'+day.ETH);
+   assert.match(note.one.fullText,/9,994,019 股/);
+   assert.match(html,/复制正式简介/);
+   assert.match(html,/复制详细数据/);
+   assert.match(html,/机构贡献分析 · ETH/);
+   assert.match(html,/−116,116\.58/);
+   assert.ok(day.ETH.split('\n\n').every(p=>html.includes(p)));
+   current=dateSet('2026-12-17')[0];
+   assert.ok(!dailyNotes(asset,current).one.editorial);
+   assert.ok(!dailyCard().includes(day.ETH.split('\n')[0]));
+  });
+ }finally{window.ETF_EDITORIALS=old;window.ETF_IMPACT=previous}
 });

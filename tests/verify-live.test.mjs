@@ -29,11 +29,11 @@ function fixture(change=()=>{}, serve=(_meta,body)=>body) {
   const calls=[];
   const fetchImpl=async (href,init)=>{
     const link=new URL(href);
-    const file=link.pathname.split('/').at(-1)||'index.html';
+    const file=link.pathname.slice('/etf/'.length)||'index.html';
     const mobile=/iPhone/.test(init.headers['User-Agent']||'');
     assert.equal(link.origin,'https://example.invalid');
     assert.equal(link.searchParams.has('check'),!mobile);
-    calls.push({file,mobile});
+    calls.push({file,mobile,version:link.searchParams.get('v')});
     const out=serve({file,mobile},files[file]);
     return new Response(out,{status:out == null ? 404 : 200});
   };
@@ -88,4 +88,84 @@ test('A 404, a modified local asset and an injected asset are rejected',async ()
   const extra=fixture(undefined,({file},body)=>file==='index.html'?body+'<script src="https://example.invalid/x.js"></script>':body);
   await assert.rejects(verifyLive(extra.opts),/invalid\/duplicate asset/);
   assert.equal(extra.calls.length,2);
+});
+
+test('Optional report modules and editorial text are checked like every other deployed asset',async ()=>{
+  const modules=['issuer-impact.js','issuer-impact.css','report-archive.js','report-archive.css','editorials.js'];
+  const {files,opts}=fixture();
+  for (const name of modules) {
+    files[name]='custom '+name;
+    const ref=name+'?v='+digest(files[name]);
+    files['index.html']+=name.endsWith('.css') ? '<link rel="stylesheet" href="'+ref+'">' : '<script src="'+ref+'"></script>';
+  }
+  const result=await verifyLive(opts);
+  for (const name of modules) assert.ok(result.verifiedFiles.includes(name));
+  files['editorials.js']+=' revised';
+  await assert.rejects(verifyLive(opts),/Local asset version stale: editorials.js/);
+});
+
+function dailyFixture(serve,mutate=()=>{}) {
+  const f=fixture(undefined,serve);
+  const archive={};
+  const add=(symbol,day)=>{
+    const filename=symbol==='ETF'?'ETF-'+day+'.zip':symbol+'-ETF-'+day+'.png';
+    const file='reports/'+day+'/'+filename;
+    const bytes=Buffer.concat([Buffer.from([0,255,128]),Buffer.from(filename)]);
+    f.files[file]=bytes;
+    archive[symbol+'-'+day]=digest(bytes);
+    return file;
+  };
+  const files=[add('BTC',date),add('ETH',date),add('ETF',date),add('BTC','2026-12-17')];
+  mutate(archive);
+  f.files['index.html']+='<script id="daily-archive" type="application/json">'+JSON.stringify(archive)+'</script>';
+  f.opts.reports=true;
+  return {...f,downloads:files};
+}
+
+test('--reports verifies versioned BTC, ETH and ZIP bytes plus every available historical download',async ()=>{
+  const {opts,files,calls,downloads}=dailyFixture();
+  const result=await verifyLive(opts);
+  assert.deepEqual(result.verifiedReports,downloads);
+  for (const file of downloads) {
+    const requests=calls.filter(c=>c.file===file);
+    assert.deepEqual(requests.map(c=>c.mobile),[false,true]);
+    assert.ok(requests.every(c=>c.version===digest(files[file])));
+  }
+});
+
+test('--reports rejects missing current entries or malformed URLs before requesting any files',async ()=>{
+  const bare=fixture();
+  await assert.rejects(verifyLive({...bare.opts,reports:true}),/Missing or duplicate daily-archive/);
+  for (const mutate of [
+    ...['BTC','ETH','ETF'].map(symbol=>a=>delete a[symbol+'-'+date]),
+    a=>a['../other-2026-12-01']='feed1234abcd',
+    a=>a['BTC-2026-11-31']='feed1234abcd',
+    a=>a['ETH-2026-12-22']='feed1234abcd',
+    a=>a['ETF-'+date]='old&check=1'
+  ]) {
+    const {opts,calls}=dailyFixture(undefined,mutate);
+    await assert.rejects(verifyLive(opts),/Missing required report|Invalid daily-archive entry/);
+    assert.equal(calls.length,0);
+  }
+});
+
+test('--reports catches stale local files, missing downloads and corrupted mobile or desktop binaries',async ()=>{
+  const stale=dailyFixture();
+  stale.files[stale.downloads[1]]=Buffer.from('obsolete');
+  await assert.rejects(verifyLive(stale.opts),/Local report missing or version stale/);
+  const absent=dailyFixture(({file},bytes)=>file.endsWith('.zip')?null:bytes);
+  await assert.rejects(verifyLive(absent.opts),/zip\?v=.* HTTP 404/);
+  for (const mobile of [false,true]) {
+    for (const path of dailyFixture().downloads) {
+      const f=dailyFixture((request,bytes)=>{
+        if (request.file!==path || request.mobile!==mobile) return bytes;
+        // This changes the bytes but gives the same string under lossy UTF-8 decoding.
+        const corrupt=Buffer.from(bytes);
+        corrupt[1]=254;
+        return corrupt;
+      });
+      await assert.rejects(verifyLive(f.opts),err=>err.message.includes(mobile?'Mobile cached URL':'Fresh URL') &&
+        err.message.includes('stale or corrupted report: '+path));
+    }
+  }
 });

@@ -222,7 +222,7 @@ function tableRows(file) {
     .map(line => line.split('|').slice(1, -1).map(cell => cell.trim()));
 }
 function checkRow(d, values) {
-  const keys = ['total', 'delta', 'seven', 'month', 'year'];
+  const keys = ['total', 'delta', 'seven', 'monthHold', 'yearHold'];
   assert.equal(values.length, keys.length);
   for (const [i, key] of keys.entries()) {
     const text = values[i], label = d.date + ' ' + d.col + ' ' + key;

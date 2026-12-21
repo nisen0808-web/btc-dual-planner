@@ -5,6 +5,7 @@ const {join}=require('node:path');
 const root=join(__dirname,'..');
 global.window={};
 require('../data.js');
+require('../editorials.js');
 const db=window.ETF_BASE, metrics=require('../metrics.js'), daily=require('../daily.js');
 for(const a of ['BTC','ETH']) metrics.enrich(a,db[a].days,db[a].funds);
 const result=(a,date,col)=>daily.report(a,db[a],db[a].days.findIndex(r=>r.date===date&&(!col||r.col===col)));
@@ -30,7 +31,9 @@ test('全部日报的有效日、移出日、连续变化与减持或增持明�
       assert.ok(text.includes(row.date)&&text.includes(' '+row.col+' 列'));
       assert.doesNotMatch(text,/undefined|NaN|Infinity|null|[<>$]|美元|不再计入|刚移出|[；：]/u);
       if(i===s.days.length-1){
-        for(const p of [...paragraphs,note.comparisonLine,note.productLine,note.omissionLine].filter(Boolean)){
+        const approved=window.ETF_EDITORIALS[row.date]?.[a];
+        const lead=approved?[approved,note.rankLine]:paragraphs;
+        for(const p of [...lead,note.comparisonLine,note.productLine,note.omissionLine].filter(Boolean)){
           assert.ok(readme.includes(p),a+' '+row.date+' '+p);
         }
       }

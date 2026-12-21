@@ -1,0 +1,46 @@
+name: Verify published ETF reports
+on:
+  push:
+    branches: [spot-etf]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: verify-etf-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check-reports:
+    if: github.ref == 'refs/heads/spot-etf'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Verify workbook totals, original images, introductions and ZIP
+        run: node scripts/build.mjs --check --strict --reports
+      - name: Run regression tests
+        run: node --test
+      - name: Wait for Pages to serve the matching index
+        run: |
+          node --input-type=module <<'JS'
+          import {readFileSync} from 'node:fs';
+          import {setTimeout as sleep} from 'node:timers/promises';
+          const expected=readFileSync('index.html','utf8');
+          for(let i=0;i<30;i++){
+            try{
+              const res=await fetch('https://nisen0808-web.github.io/btc-dual-planner/?check='+Date.now(),{signal:AbortSignal.timeout(10000)});
+              if(res.ok&&await res.text()===expected)process.exit(0);
+            }catch{}
+            await sleep(10000);
+          }
+          throw Error('The published index did not reach this revision');
+          JS
+      - name: Compare live desktop and mobile download bytes
+        run: node scripts/verify-live.mjs --reports

@@ -285,10 +285,10 @@ function printSheet(c,height,heading,meta,lead){
 function drawDailyImage(c,note){
  const {f,title}=note,r=f.row,span=issuerView(note).selected;
  const events=focusLines(note);
- const head=asset+' 现货 ETF 日报';
+ const head=asset+' 现货 ETF 看板简图';
  const {ink,muted,rule,blue,color,num,box,label,tiles,finish}=printSheet(c,1220,head,r.date+'  ·  纽约时间  /  '+f.scope+'  /  单位 '+asset,title);
  const basis=holdBasis?'持仓差':'累计日变';
- const group=(code,name)=>[name+' · '+basis,holdBasis?r[code+'Hold']:r[code],true,(holdBasis?'累计日变 ':'持仓差 ')+num(holdBasis?r[code]:r[code+'Hold'],true)];
+ const group=(code,name)=>[name+' · '+basis,r[periodKey(code)],true,(holdBasis?'累计日变 ':'持仓差 ')+num(holdBasis?r[code]:r[code+'Hold'],true)];
  tiles([[r.covered?'总持仓':'已披露持仓',r.total,false,r.funds.filter(g=>g.hold!=null).length+' 只披露持仓'],
   ['当日净变化',r.delta,true,'原表 '+r.col+' 列'],['七个交易日净变化',f.window.length===7?f.net:null,true,'连续可比披露日'],
   group('month',+r.date.slice(5,7)+' 月'),group('year','年内'),group('since','自起始日')]);
@@ -339,11 +339,11 @@ function drawDailyImage(c,note){
  });
  stockStamp({label,box,ink,muted,blue},[r.date]);
  label('Alpaca SIP · 成交股数 × 当日 VWAP。— 表示未披露或不可比。',765,1122,760,17,muted);
- finish(f.warning||'数据来源  ·  BTC / ETH 现货 ETF 原表      月度、年内和起始累计采用'+basis+'，下方小字提供另一口径。');
+ finish(f.warning||'当日和七日按原表日变统计。月内、年内、上市以来按'+basis+'统计，另一口径见小字。');
 }
 function saveDailyImage(){
  const note=dailyNotes(asset,current)?.one;
- if(note)pngFile(asset+'_现货ETF日报_'+current.date+(current.dup?'_'+current.col:''),1220,c=>drawDailyImage(c,note));
+ if(note)pngFile(asset+'_现货ETF看板简图_'+current.date+(current.dup?'_'+current.col:''),1220,c=>drawDailyImage(c,note));
 }
 function drawRangeImage(c,data,id){
  const first=data[0].r,last=data.at(-1).r,stamp=r=>r.date+(r.dup?' '+r.col:'');
@@ -610,7 +610,9 @@ function writeHistoryFilters(h){
  if(!historyDesc)h.set('order','asc');
  if(pageNo)h.set('p',pageNo+1)
 }
-let issuerSpan=1,dateNotice=null,followLatest=false,peerSpan=7,holdBasis=false;
+let issuerSpan=1,dateNotice=null,followLatest=false,peerSpan=7,holdBasis=true;
+const periodKeys=['month','year','since'];
+const periodKey=k=>holdBasis&&periodKeys.includes(k)?k+'Hold':k;
 function dateTarget(date,col){
  const records=dateSet(date);
  const exact=S().all.find(r=>r.col===col&&(r.date||'undated')===date);
@@ -634,7 +636,7 @@ function initState(){
  page=['0','1','2','3','4','5'].includes(h.get('page'))?+h.get('page'):0;
  followLatest=page===0&&!h.has('date');
  peerSpan=page===0&&['30','90'].includes(h.get('peers'))?+h.get('peers'):7;
- holdBasis=page===0&&h.get('basis')==='hold';
+ holdBasis=page>1||h.get('basis')!=='sum';
  const resolved=dateTarget(h.get('date'),h.get('col'));
  current=resolved.row;
  english=page===0&&h.get('lang')==='en'&&!!current.date;
@@ -668,9 +670,9 @@ function stateURL(){
    if(volMetric==='shares')h.set('measure','shares');
   }
   if(english)h.set('lang','en');
-  if(holdBasis)h.set('basis','hold');
   if(peerSpan!==7)h.set('peers',peerSpan);
  }
+ if(page===0||page===1)h.set('basis',holdBasis?'hold':'sum');
  if(page===0 && issuerSpan===7){
   const f=window.ETF_DAILY?.facts(asset,S(),current.index);
   if(window.ETF_DAILY?.issuers(S(),f,7))h.set('issuers','7');
@@ -908,7 +910,7 @@ function fundTable(){
  <div class="filters">${regs.length>1?opt('region',[['','全部地区'],...regs.map(k=>[k,k])],region,'地区'):''}<label class="ctrl search">${ico('search',17)}<input type="search" placeholder="搜索基金或代码" aria-label="搜索基金或代码" id="search" value="${esc(query)}"></label>${button("fieldEditor","列设置","gridcols","micro")}</div></div><div class="scroller" id="fundrows">${tableContent()}</div><div class="between tablebottom"><span id="numFunds">共 ${fundList().length} 只基金 · 点击查看走势</span>${r.funds.length!==r.full.length?button('include',include?'仅看当日有数据的基金':'显示全部历史产品（'+r.full.length+'）','','plain micro'):''}</div></section>`
 }
 function lower(){
- const r=current,facts=[['本周净变化',r.week],['年内净变化',r.year],['上市以来净变化',r.since],['当日增持合计',sum(r.funds.filter(x=>x.chg>0).map(x=>x.chg))??(r.delta!=null?0:null)],['当日减持合计',sum(r.funds.filter(x=>x.chg<0).map(x=>x.chg))??(r.delta!=null?0:null)]];
+ const r=current,basis=holdBasis?'持仓差':'累计日变',facts=[['本周净变化',r.week],['年内'+basis,r[periodKey('year')]],['上市以来'+basis,r[periodKey('since')]],['当日增持合计',sum(r.funds.filter(x=>x.chg>0).map(x=>x.chg))??(r.delta!=null?0:null)],['当日减持合计',sum(r.funds.filter(x=>x.chg<0).map(x=>x.chg))??(r.delta!=null?0:null)]];
  const names=asset==='BTC'?['灰度持仓变化','其他持仓变化']:['灰度持仓变化','美国持仓变化','美国持仓变化（除灰度）','其他持仓变化','美国除灰度外增比'];
  const item=(t,v,p=false)=>`<div class="detailRow"><span class="muted">${esc(t)}</span><b class="${cl(v)}">${p?pct(v==null?null:v*100,true):delta(v)}${p?'':usdValue(v)}</b></div>`;
  return `<div class="lower"><section class="panel"><h2>持仓变化 <small>（${asset}）</small></h2>${facts.map(v=>item(...v)).join('')}</section>
@@ -931,7 +933,7 @@ function historyItems(one){
   if(!inRange(r,hfrom,hto,historyEdges))return false;
   return filter==='all'||filter==='inc'&&v>0||filter==='dec'&&v<0||filter==='checks'&&r.reasons.length||filter==='flat'&&v===0||filter==='loose'&&!r.date
  });
- const key=one&&!['date','total','delta'].includes(historySort)?'date':historySort;
+ const key=one&&!['date','total','delta'].includes(historySort)?'date':periodKey(historySort);
  return list.sort((a,b)=>{if(one&&key!='date')return sortBy({v:value(a,key)},{v:value(b,key)},'v',historyDesc);return sortBy(a,b,key,historyDesc)||((historyDesc?-1:1)*(a.index-b.index))});
 }
 function pager(total,p,cap=size,tag='p'){
@@ -948,8 +950,8 @@ function historyTable(one=false){
  ${filter==='loose'?'<div class="plainInfo small">未标日期的记录不计入区间统计。选择日期后恢复显示全部类型。</div>':''}
  ${edgeNote(historyEdges)?'<div class="plainInfo small">'+esc(edgeNote(historyEdges))+'。<button type="button" class="linky" data-do="wholeDates">纳入同日全部记录</button></div>':''}
  ${hfrom&&hto&&hfrom>hto?'<div class="invalid plainInfo small">开始日期不能晚于结束日期。</div>':''}
- </div><div class="scroller"><table><thead><tr><th>${h('date','纽约日期')}</th><th>${h('total','持仓量 ('+asset+')')}</th><th>${h('delta','净变化')}</th><th>当日价格 (USDT)</th><th>当日估值 (USD)</th>${one?'<th>持仓占比</th>':`<th>${h('seven','七日净变化')}</th><th>${h('month','月内净变化')}</th><th>增 / 减 / 平 / 未披露</th>`}<th>原列</th><th>查看</th></tr></thead><tbody>
- ${a.map(r=>{const f=r.full[fundId],c=r===current;return `<tr class="${c?'picked':''}" data-do="${one?'gotoFund':'record'}" data-v="${r.index}" tabindex="0"><td class="histDates">${r.date||'未标日期'}${r.dup?'<span class="flag amber">'+r.col+'</span>':r.index===0?'<span class="flag">初始</span>':r.reasons.length?'<span class="flag amber">注</span>':''}</td><td>${num(one?f.hold:r.total)}</td><td>${flowValue(one?f.chg:r.delta)}</td><td>${usdText(priceAt(asset,r.date))}</td><td>${flowColored(dayShown(one?f.chg:r.delta,priceAt(asset,r.date)))}</td>${one?' <td>'+pct(f.share)+'</td>':`<td>${flowValue(r.seven)}</td><td>${flowValue(r.month)}</td><td>${r.delta==null?'—':[...distribution(r),missingDisclosure(r)].join(' / ')}</td>`}<td class="muted">${r.col}</td><td><button class="linky" data-do="record" data-v="${r.index}">当日明细</button></td></tr>`}).join('')||'<tr><td colspan="${one?8:10}"><div class="fallback">所选范围内没有记录。<br>未披露的日期不会自动补值。</div></td></tr>'}
+ </div>${one?'':basisControls()}<div class="scroller"><table><thead><tr><th>${h('date','纽约日期')}</th><th>${h('total','持仓量 ('+asset+')')}</th><th>${h('delta','净变化')}</th><th>当日价格 (USDT)</th><th>当日估值 (USD)</th>${one?'<th>持仓占比</th>':`<th>${h('seven','七日净变化')}</th><th>${h('month',holdBasis?'月内持仓差':'月内累计日变')}</th><th>增 / 减 / 平 / 未披露</th>`}<th>原列</th><th>查看</th></tr></thead><tbody>
+ ${a.map(r=>{const f=r.full[fundId],c=r===current;return `<tr class="${c?'picked':''}" data-do="${one?'gotoFund':'record'}" data-v="${r.index}" tabindex="0"><td class="histDates">${r.date||'未标日期'}${r.dup?'<span class="flag amber">'+r.col+'</span>':r.index===0?'<span class="flag">初始</span>':r.reasons.length?'<span class="flag amber">注</span>':''}</td><td>${num(one?f.hold:r.total)}</td><td>${flowValue(one?f.chg:r.delta)}</td><td>${usdText(priceAt(asset,r.date))}</td><td>${flowColored(dayShown(one?f.chg:r.delta,priceAt(asset,r.date)))}</td>${one?' <td>'+pct(f.share)+'</td>':`<td>${flowValue(r.seven)}</td><td>${flowValue(r[periodKey('month')])}</td><td>${r.delta==null?'—':[...distribution(r),missingDisclosure(r)].join(' / ')}</td>`}<td class="muted">${r.col}</td><td><button class="linky" data-do="record" data-v="${r.index}">当日明细</button></td></tr>`}).join('')||'<tr><td colspan="${one?8:10}"><div class="fallback">所选范围内没有记录。<br>未披露的日期不会自动补值。</div></td></tr>'}
  </tbody></table></div><div class="between tablebottom"><span>${S().start} 至 ${S().end} · ${one?'按基金原始列展示':'按原始记录逐条展示'} · 小字按最新报价折算</span>${pager(rows.length,pageNo)}</div></section>`
 }
 function calView(start=false){
@@ -971,9 +973,9 @@ function help(){
  modal('数据说明',`<div class="copy"><p>数据由 @PhyrexNi 整理。公开版收录 BTC 和 ETH 现货 ETF 历史数据，不含个人工作簿。日期按纽约时间，单位是币的枚数。</p>
  <div class="box" style="margin:0 0 14px">${['BTC','ETH'].map(k=>`<div style="margin-bottom:7px"><b>${k} · ${digits(db[k].days.length)} 条</b>　<span class="muted small">${db[k].funds.length} 只历史产品</span><div class="small muted" style="margin-top:4px">${db[k].start} 至 ${db[k].end}，共 ${digits(db[k].lookup.size)} 个日期</div></div>`).join('')}</div>
  <h3>历史覆盖范围</h3><p>BTC 早期包括美国、全球、香港、加拿大及德国的产品，自 2025 年 9 月 22 日起只披露美国的持仓。ETH 包括美国和香港。不同日期的覆盖范围可能变化，不能把总持仓的每次变化都视作买卖。</p>
- <h3>自定义分析</h3><p>选择多只基金合并计算，或从 Excel 粘贴数据。移动平均与滚动合计使用连续完整的记录、周或月。图上点选某一期可定位到明细。基金方案保存到当前浏览器，导入的自定义序列不保存、不上传。</p><h3>字号与数字显示</h3><p>点顶部的 Aa 分别调节页面字号和数字字号，设置只在本浏览器生效。数量按千分位显示。日历格内的数量取整，悬停或选中可查看精确值。</p><h3>自定义面板</h3><p>使用「自定义面板」挑选组件和指标，拖动或用箭头排列，选择宽度后保存。点击「+」以当前面板为基础新建方案。已保存的布局仅保留在当前浏览器。日期和币种在各布局间沿用，手动切换图表区间会保存至当前布局。</p><h3>统计方法</h3><p>总持仓和当日变化取原表汇总。七日只统计连续可比披露日。缺报、重复日期、未标日期或地区切换导致不可比时留空。未披露持仓的产品不计作持平。区间统计按原列顺序取最近 7、30 或 90 条。手动修改日期时纳入同日全部记录。本周从周一算起，月内、年内和上市以来分别累计对应期间的日变，不含初始持仓。持仓差单列，用于核对期末持仓与基准持仓。范围变化也会改变持仓差。数据不足时显示「—」。</p>
+ <h3>自定义分析</h3><p>选择多只基金合并计算，或从 Excel 粘贴数据。移动平均与滚动合计使用连续完整的记录、周或月。图上点选某一期可定位到明细。基金方案保存到当前浏览器，导入的自定义序列不保存、不上传。</p><h3>字号与数字显示</h3><p>点顶部的 Aa 分别调节页面字号和数字字号，设置只在本浏览器生效。数量按千分位显示。日历格内的数量取整，悬停或选中可查看精确值。</p><h3>自定义面板</h3><p>使用「自定义面板」挑选组件和指标，拖动或用箭头排列，选择宽度后保存。点击「+」以当前面板为基础新建方案。已保存的布局仅保留在当前浏览器。日期和币种在各布局间沿用，手动切换图表区间会保存至当前布局。</p><h3>统计方法</h3><p>总持仓和当日变化取原表汇总。七日只统计连续可比披露日。缺报、重复日期、未标日期或地区切换导致不可比时留空。未披露持仓的产品不计作持平。区间统计按原列顺序取最近 7、30 或 90 条。手动修改日期时纳入同日全部记录。本周从周一算起。总览与原版日报默认用当日持仓减去上月末、上年末或初始持仓。总览可切换为累计日变，初始持仓不计入日变。披露范围调整也会影响持仓差。数据不足时显示「—」。</p>
  <p>变化率用净变化除以区间开始前最后一条可比持仓。首月、首年和上市以来使用初始持仓。BTC 未披露美国持仓的日期保留原表日变，但不作为可比基数。</p>
- <p>初始日只列持仓。默认将变化量绝对值小于 0.01 枚的基金计为持平，可切换为仅零值计持平。此设置只影响基金只数，不改动明细或合计。未披露的变化不计数。部分基金的变化为零、持仓为空，因此变化统计的基金数可能多于持仓披露数。无持仓披露且变化非零的原列仅供查看，不计入单只基金的增减。占比按当日已披露基金持仓之和计算。总览中小图为最近 25 条记录，主图可点选日期，图表区间截至所选日。美国未披露的几天仅保留局部持仓，趋势线留空。MA7、MA20 分别取最近 7、20 条完整持仓的平均值。日历与总览的月内净变化均累计原表日变。排行仅列净变化非零的基金，按绝对值排列。近七日要求连续可比，近 30 条按原列顺序累加，缺少日变的基金不参与排名。</p>
+ <p>初始日只列持仓。默认将变化量绝对值小于 0.01 枚的基金计为持平，可切换为仅零值计持平。此设置只影响基金只数，不改动明细或合计。未披露的变化不计数。部分基金的变化为零、持仓为空，因此变化统计的基金数可能多于持仓披露数。无持仓披露且变化非零的原列仅供查看，不计入单只基金的增减。占比按当日已披露基金持仓之和计算。总览中小图为最近 25 条记录，主图可点选日期，图表区间截至所选日。美国未披露的几天仅保留局部持仓，趋势线留空。MA7、MA20 分别取最近 7、20 条完整持仓的平均值。日历、月报和单只基金月内净变化按原表日变累计。排行仅列净变化非零的基金，按绝对值排列。近七日要求连续可比，近 30 条按原列顺序累加，缺少日变的基金不参与排名。</p>
  ${rvMethod()}${flowMethod()}${marketExplanation()}<h3>原表核对</h3><p>同一日期有多条记录时，按原表列顺序显示。没有表头的记录单列，不推算日期、不纳入按日累计。</p>${a.lookup.get('2025-04-02')?.length>1?option('duplicate','calendar','BTC · 2025-04-02','查看同日两条不同记录'):''}${a.loose.map((r,i)=>option('loose','table','BTC · 未标日期的 '+r.col+' 列','持仓 '+num(r.total)+' BTC',i)).join('')}
  ${option('checks','info','查看需留意的记录','同日多列、统计范围变化及较大差异')}<p style="margin-top:12px">公开数据按已披露的统计日期展示。自选和布局只保存在当前浏览器，分享链接不会包含个人设置。</p></div>`)
 }
@@ -1083,6 +1085,8 @@ document.addEventListener('click',e=>{
   case 'dayBasis':holdBasis=v==='hold';render();break;
   case 'peerSpan':if([7,30,90].includes(i)){peerSpan=i;stateURL();const box=el.closest('.peerCompare');box.outerHTML=peerPanel(true);$('.peerCompare [aria-pressed="true"]')?.focus?.({preventScroll:true})}break;
   case 'reportPNG':saveDailyImage();break;
+  case 'previewReport':case 'viewArchive':window.ETF_ARCHIVE?.open(asset,current.date,modal,action==='previewReport');break;
+  case 'copyFull':copyDaily(false,false,true);break;
   case 'rowsCSV':saveHistoryRows();break;
   case 'calprev':case 'calnext':month=monthAt(month+'-01',action==='calprev'?-1:1);calView();break;
   case 'date':chooseDate(v);break;
@@ -1218,21 +1222,22 @@ function hintText(t){return `<span class="muted hintText">${esc(t)}</span>`}
 function cardMetric(r,k){
  if(k==='share3'){const a=r.funds.filter(f=>f.hold>0).sort((x,y)=>y.hold-x.hold);return a.length?sumProp(a.slice(0,3),'share'):null}
  if(k==='pos'||k==='neg'){const x=r.funds.filter(f=>f.chg!=null);return x.length?(sumProp(x.filter(f=>k==='pos'?f.chg>0:f.chg<0),'chg')??0):null}
- return r[k]
+ return r[periodKey(k)]
 }
 function basisControls(){
- if(!panelPref().metrics.some(k=>['month','year','since'].includes(k)))return '';
- return '<div class="basisControls"><span>月度、年内与累计</span><div class="seg" role="group" aria-label="累计口径">'+tab('dayBasis','sum','累计日变',!holdBasis)+tab('dayBasis','hold','持仓差',holdBasis)+'</div><small>日报图同步使用所选口径，另列两项数值供核对。</small></div>';
+ if(page!==1&&!panelPref().metrics.some(k=>periodKeys.includes(k))&&!panelPref().items.some(i=>i.key==='flows'))return '';
+ const scope=page===1?'月内变化':'月内、年内、上市以来';
+ const note=page===1?'当日与七日按原表日变统计。':'原版日报按持仓差，简图跟随所选口径。当日与七日均按原表日变。';
+ return '<div class="basisControls"><span>'+scope+'</span><div class="seg" role="group" aria-label="累计口径">'+tab('dayBasis','hold','持仓差',holdBasis)+tab('dayBasis','sum','累计日变',!holdBasis)+'</div><small>'+note+'</small></div>';
 }
 function customStats(){
  const r=current,p=panelPref(),list=p.metrics,ncols=list.length<=4?list.length:list.length===6?3:4;
  if(!list.length)return '';
  return `<section class="stats customStats" style="--count:${ncols}">${list.map((k,j)=>{
-  const useHold=holdBasis&&['month','year','since'].includes(k);
-  const [label,,,,note]=METRICS[k],n=useHold?r[k+'Hold']:cardMetric(r,k),signed=!['total','share3'].includes(k),ratio0=useHold?ratio(n,r.total-n):r[k+'Pct'];
+  const accumulated=periodKeys.includes(k),useHold=holdBasis&&accumulated;
+  const [label,,,,note]=METRICS[k],n=cardMetric(r,k),signed=!['total','share3'].includes(k),ratio0=useHold?ratio(n,r.total-n):r[k+'Pct'];
   const text=k==='share3'?pct(n):signed?delta(n):num(n);
   const title=k==='total'&&r.covered===false?'已披露持仓量':k==='month'&&r.date?Number(r.date.slice(5,7))+' 月净变化':label;
-  const accumulated=['month','year','since'].includes(k);
   const hold=r[k+'Hold'];
   const explanation=accumulated?(useHold?'期末持仓减基准持仓，累计日变另列。基准日 ':'累计原表日变，持仓差另列。基准日 ')+(r[k+'Base']||'—'):note;
   const sub=r.covered===false&&['delta','seven'].includes(k)?'变化率 —':k==='total'?(r.regions.length>2?r.regions.length+' 个地区':esc(r.regions.join('、')))+'<span class="statCount"> · '+r.full.filter(f=>f.hold!=null).length+' 只</span>':
@@ -1296,7 +1301,10 @@ function volumeLines(a,dates){
 function reportWithVolume(a,r){
  const one=window.ETF_DAILY.report(a,db[a],r.index);
  const lines=volumeLines(a,[r.date]);
- return lines.length?{...one,text:one.text+'\n\n'+lines.join('\n')}:one;
+ const fullText=lines.length?one.text+'\n\n'+lines.join('\n'):one.text;
+ const editorial=!r.dup&&db[a].lookup.get(r.date)?.length===1&&window.ETF_EDITORIALS?.[r.date]?.[a];
+ if(typeof editorial!=='string'||!editorial.trim())return {...one,text:fullText};
+ return {...one,editorial:true,text:editorial,fullText,paragraphs:editorial.split(/\n\n+/)};
 }
 function dailyNotes(a,r){
  if(!window.ETF_DAILY||!r?.date)return null;
@@ -1359,12 +1367,14 @@ function issuerPanel(note){
 }
 function issuerChange(el,v){
  if(page!==0||![1,7].includes(v)||el.disabled)return;
- const one=dailyNotes(asset,current)?.one, box=el.closest('.orgPanel');
+ const one=dailyNotes(asset,current)?.one, origin=el.closest('.orgPanel'), box=origin||$('.orgPanel'),fromImpact=!origin;
  if(!box||!one||(v===7&&!issuerView(one).week))return;
  issuerSpan=v;
  box.outerHTML=issuerPanel(one);
+ const impact=$('.issuerImpact');
+ if(impact&&window.ETF_IMPACT)impact.outerHTML=window.ETF_IMPACT.render(asset,S(),current,issuerSpan,one.f,issuerName);
  stateURL();
- $('.orgPanel button[aria-pressed="true"]')?.focus?.({preventScroll:true});
+ $(fromImpact?'.issuerImpact [data-do="issuerSpan"][aria-pressed="true"]':'.orgPanel button[aria-pressed="true"]')?.focus?.({preventScroll:true});
 }
 function issuerList(){
  const one=dailyNotes(asset,current)?.one;
@@ -1403,13 +1413,13 @@ function issuerSummary(one){
  return lines.join('\n');
 }
 
-async function copyDaily(both,summary=false){
+async function copyDaily(both,summary=false,full=false){
  const bundle=dailyNotes(asset,current);
- const text=summary&&bundle?issuerSummary(bundle.one):both?bundle?.both:bundle?.one.text;
+ const text=summary&&bundle?issuerSummary(bundle.one):both?bundle?.both:full?bundle?.one.fullText:bundle?.one.text;
  if(!text){toast('该日期无法唯一配对，请分别查看两张表。');return}
  try{
   await navigator.clipboard.writeText(text);
-  toast(summary?'已复制机构摘要。':both?'已复制同日 BTC 和 ETH 日报。':'已复制这份日报。')
+  toast(summary?'已复制机构摘要。':both?'已复制同日 BTC 和 ETH 日报。':full?'已复制详细数据。':bundle?.one.editorial?'已复制正式简介。':'已复制这份日报。')
  }catch{
   modal(summary?'复制机构摘要':'复制日报','<p class="explain">浏览器未能自动复制。可直接复制下面已选中的文字。</p><textarea class="field dailyText" aria-label="日报正文" readonly>'+esc(text)+'</textarea>');
   const field=$('.dailyText');
@@ -2189,21 +2199,24 @@ function dailyCard(){
  if(!notes)return '';
  const {one:{title,paragraphs,f,omissionLine,comparisonLine,productLine},both}=notes;
  const meta=asset+' · '+f.row.date+' · '+f.scope+' · '+f.row.col+' 列';
- const chart=issuerPanel(notes.one),highlight=dailyFocus(notes.one);
+ const official=notes.one.editorial;
+ const chart=issuerPanel(notes.one),highlight=official?'':dailyFocus(notes.one);
+ const archive=window.ETF_ARCHIVE?.bar(asset,current)||'';
+ const contribution=window.ETF_IMPACT?.render(asset,S(),current,issuerSpan,f,issuerName)||'';
  const original=originalReport(asset,current),simple=button('reportPNG','保存简图','','soft micro','title="按当前口径及机构周期导出看板简图"');
  const picture=original||simple;
  const rest=notes.one.rankLine?rankCheck(notes.one):'';
  const body=paragraphs.filter(s=>s!==notes.one.rankLine).map(s=>'<p>'+esc(s)+'</p>').join('');
  const digest=chart?button('copyDigest','复制摘要','copy','plain micro','title="日期、总持仓、净变化和当前所选期间的前三家机构"'):'';
- const copy=button('copyBrief','复制日报',chart?'':'copy','plain micro');
+ const copy=button('copyBrief',official?'复制正式简介':'复制日报',chart?'':'copy','plain micro');
  const twin=both?button('copyBriefs','复制双币日报','','plain micro'):'';
  return '<section class="panel dailyCard" aria-label="现货 ETF 日报"><div class="dailyMeta"><div><b>现货 ETF 日报</b><span>'+esc(meta)+'</span>'+dateMode()+'</div><div class="dailyButtons">'+picture+digest+copy+twin+'</div></div>'+
-  '<div class="briefGrid'+(chart?' withOrgs':'')+'"><div class="briefLead"><h2>'+esc(title)+'</h2>'+highlight+quickBalances(f)+signalLine(f)+'<div class="dailyBody">'+body+
+  '<div class="briefGrid'+(chart?' withOrgs':'')+'"><div class="briefLead"><h2>'+esc(official?asset+' 现货 ETF · '+current.date:title)+'</h2>'+highlight+quickBalances(f)+(official?'':signalLine(f))+'<div class="dailyBody">'+body+
   (rest?'<details class="longNote"><summary>历史排名与样本</summary>'+rest+'</details>':'')+'</div>'+
-  (f.warning?'<p class="dailyCaution">'+esc(f.warning)+'</p>':'')+'</div>'+chart+'</div>'+
+  (f.warning?'<p class="dailyCaution">'+esc(f.warning)+'</p>':'')+'</div>'+chart+'</div>'+archive+
   (f.window.length===7?'<details class="briefAudit"><summary><span>近七个交易日 <b class="'+cl(f.net)+'">'+issuerVal(f.net)+' '+asset+'</b></span><span>明细与试算</span></summary>'+
-    (original?'<p>原版日报的月内、年内及上市以来变化按持仓差计算。按当前看板设置导出可选 '+simple+'</p>':'')+
-    dailyCheck(f,omissionLine)+periodAudit(f,comparisonLine,productLine)+'</details>':'')+'</section>'
+    (original||official?'<div class="archiveStrip"><small>简图跟随看板设置</small><div>'+(original?simple:'')+(official?button('copyFull','复制详细数据','','soft micro'):'')+'</div></div>':'')+
+    dailyCheck(f,omissionLine)+periodAudit(f,comparisonLine,productLine)+'</details>':'')+'</section>'+contribution
 }
 function overview(){
  const live=inlineLayout?.view===panelPref(),p=live?inlineLayout:panelPref();
@@ -2453,7 +2466,7 @@ function designerBody(){
   return `<div draggable="true" data-move="${k}" class="ordered"><span class="orderedName">${ico('drag',16)}${label}</span>${met?`<b class="${['total','share3'].includes(k)?'':cl(v)}">${k==='share3'?pct(v):k==='total'?num(v):delta(v)}</b>`:''}${moveControls(arr,i,label,k)}</div>`
  }).join('')||'<p class="emptyPrefs">顶部指标已隐藏。</p>'}</div>
  ${!met&&!keys.includes('table')?pc('addTable','将基金明细添加到面板','plus','','','btn soft micro'):''}
- <p class="editorHint">${met?'指标随日期、币种同步更新，最多可选 8 个。月内、年内、上市以来均累计原表日变，另列持仓差作为参考。':'基金名称固定在首列。近七日只统计连续可比的披露日，月内净变化从当月首条日变累计，缺值显示「—」。'}</p>
+ <p class="editorHint">${met?'指标随日期、币种同步更新，最多可选 8 个。月内、年内和上市以来按'+(holdBasis?'持仓差':'累计日变')+'显示，可在总览切换。':'基金名称固定在首列。近七日只统计连续可比的披露日，月内净变化从当月首条日变累计，缺值显示「—」。'}</p>
  </div></div>`
 }
 function editorPrefs(){

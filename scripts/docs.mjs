@@ -17,24 +17,24 @@ function number(value, signed = true) {
 }
 
 function values(row, seven = row.seven) {
-  return [number(row.total, false), number(row.delta), number(seven), number(row.month), number(row.year)].join(' | ');
+  return [number(row.total, false), number(row.delta), number(seven), number(row.monthHold), number(row.yearHold)].join(' | ');
 }
 
-const basisNote = '月内、年内和自起始日以来的净变化默认累计原表日变，初始持仓不计入。持仓差为当日持仓减去上月末、上年末或起始日的可用持仓。披露范围变化等因素可能使两者不同。';
+const basisNote = '当日及七日按原表日变统计。原版日报和总览默认按持仓差计算月内、年内和上市以来的变化，即当日持仓分别减去上月末、上年末和初始持仓。看板可切换至累计日变，初始持仓不计入日变。披露范围调整也会影响持仓差。';
 
 function basisTable(data) {
   const lines = [
-    '<details>', '<summary>月内、年内和自起始日以来的累计日变与持仓差</summary>', '',
+    '<details>', '<summary>核对月内、年内和上市以来的持仓差与累计日变</summary>', '',
     basisNote + '差额按原始精度计算，不能据此推算申赎。', '',
-    '| 币种 | 区间 | 基准日期 | 累计日变 | 持仓差 | 持仓差 − 累计日变 |',
+    '| 币种 | 区间 | 基准日期 | 持仓差 | 累计日变 | 持仓差 − 累计日变 |',
     '| --- | --- | --- | ---: | ---: | ---: |'
   ];
   for (const asset of assets) {
     const r = data[asset].days.at(-1);
-    for (const [key, name] of [['month', '月内'], ['year', '年内'], ['since', '自起始日']]) {
+    for (const [key, name] of [['month', '月内'], ['year', '年内'], ['since', '上市以来']]) {
       const change = r[key], hold = r[key + 'Hold'];
       const gap = change == null || hold == null ? null : (Math.round(hold * 1e8) - Math.round(change * 1e8)) / 1e8;
-      lines.push('| ' + [asset, name, r[key + 'Base'] ?? '—', number(change), number(hold), number(gap)].join(' | ') + ' |');
+      lines.push('| ' + [asset, name, r[key + 'Base'] ?? '—', number(hold), number(change), number(gap)].join(' | ') + ' |');
     }
   }
   return [...lines, '', '</details>'].join('\n');
@@ -86,14 +86,14 @@ function fundDetails(asset, { days, funds }) {
   ].join('\n');
 }
 
-function overview(data, previousReadme, market) {
+function overview(data, previousReadme, market, editorials, archived) {
   const marker = /^## BTC 与 ETH 对比\s*$/m.exec(previousReadme);
   if (!marker) throw new Error('Cannot preserve README sections: missing BTC / ETH comparison heading');
   const lines = [
     '# Phyrex · BTC 与 ETH 现货 ETF', '',
     `**[打开互动看板](${home})** · **[BTC 与 ETH 对比](${home}#page=4)** · **[资金分析](${home}#page=5)** · [BTC 历史查询](${home}#asset=BTC&page=1) · [ETH 历史查询](${home}#asset=ETH&page=1) · [自定义分析](${home}#page=3)`, '',
     '按纽约交易日统计 BTC 和 ETH 现货 ETF 持仓及增减枚数。近 7 个交易日含当日，连续可比的披露不足 7 天时留空。“—”表示未披露或无法计算。', '',
-    '| 币种 | 纽约日期 | 总持仓 | 当日净变化 | 近 7 个可比交易日 | 月内累计日变 | 年内累计日变 |', tableRule
+    '| 币种 | 纽约日期 | 总持仓 | 当日净变化 | 近 7 个可比交易日 | 月内持仓差 | 年内持仓差 |', tableRule
   ];
   for (const asset of assets) {
     const row = data[asset].days.at(-1);
@@ -109,8 +109,12 @@ function overview(data, previousReadme, market) {
     const {title, brief, rankLine, omissionLine, comparisonLine, productLine, f} = daily.report(asset, s, s.days.length-1);
     const url = home+'#asset='+asset+'&date='+day.date+'&col='+day.col+'&page=0';
     const range = f.window.length === 7 ? ' · 近 7 个交易日 ' + f.window[0].date + ' 至 ' + day.date : '';
-    const intro = brief.split('\n').filter(p => p !== title);
-    lines.push('', '### ['+asset+' · '+day.date+']('+url+')　'+title, '', f.scope+' · 原表 '+day.col+' 列'+range, '', intro.join('\n\n'));
+    const text=editorials[day.date]?.[asset];
+    const intro = text?text.split(/\n\n+/):brief.split('\n').filter(p => p !== title);
+    const path='reports/'+day.date+'/';
+    const link=archived[asset+'-'+day.date]?' · [原版日报]('+path+asset+'-ETF-'+day.date+'.png)':'';
+    const bundle=archived['ETF-'+day.date]?' · [双图打包]('+path+'ETF-'+day.date+'.zip)':'';
+    lines.push('', '### ['+asset+' · '+day.date+']('+url+')'+(text?'':'　'+title)+link+bundle, '', f.scope+' · 原表 '+day.col+' 列'+range, '', intro.join('\n\n'));
     const detail = [rankLine, omissionLine, comparisonLine, productLine].filter(Boolean);
     if (detail.length) lines.push('', '<details>', '<summary>历史排名与核算明细</summary>', '', detail.join('\n\n'), '', '</details>');
   }
@@ -127,7 +131,7 @@ function history(asset, sheet) {
   const other = asset === 'BTC' ? 'ETH' : 'BTC';
   const nav = `[打开 ${asset} 互动看板](${home}#asset=${asset}) · [返回总览](../README.md) · [BTC 与 ETH 对比](${home}#page=4)`;
   const notes = [asset === 'BTC'
-    ? '2025-09-22 起，BTC 持仓统计范围缩至美国。月内、年内累计采用原表日变，不把范围缩小造成的持仓差计为减持。'
+    ? '2025-09-22 起，BTC 持仓统计范围缩至美国。跨越这一日期的持仓差包括统计范围变化，如需核对实际披露的增减量，请展开每月的累计日变。'
     : 'ETH 数据覆盖美国及香港产品，各日期以实际披露为准。'];
   const byDate = new Map();
   for (const row of days) {
@@ -162,12 +166,12 @@ function history(asset, sheet) {
   }
   for (const [year, links] of years) lines.push('', `**${year}**　${links.join('　')}`);
   for (const [ym, rows] of months) {
-    lines.push('', `## ${ym}`, '', '| 纽约日期 | 原列 | 持仓量 | 当日净变化 | 近 7 条原表记录 | 月内累计日变 | 年内累计日变 |', tableRule);
+    lines.push('', `## ${ym}`, '', '| 纽约日期 | 原列 | 持仓量 | 当日净变化 | 近 7 条原表记录 | 月内持仓差 | 年内持仓差 |', tableRule);
     for (const row of rows) lines.push(`| ${row.date}${row.covered === false ? ' †' : ''} | ${row.col} | ${values(row)} |`);
-    lines.push('', '<details>', '<summary>' + ym + ' · 核对可比交易日、持仓差和起始累计</summary>', '',
-      '| 原列 | 纽约日期 | 近 7 个可比交易日 | 月内持仓差 | 年内持仓差 | 起始累计日变 | 起始持仓差 |', tableRule);
+    lines.push('', '<details>', '<summary>' + ym + ' · 核对可比交易日、累计日变和上市以来的持仓差</summary>', '',
+      '| 原列 | 纽约日期 | 近 7 个可比交易日 | 月内累计日变 | 年内累计日变 | 上市以来持仓差 | 起始累计日变 |', tableRule);
     for (const r of rows) {
-      const fields = [comparable.get(r), r.monthHold, r.yearHold, r.since, r.sinceHold].map(v => number(v));
+      const fields = [comparable.get(r), r.month, r.year, r.sinceHold, r.since].map(v => number(v));
       lines.push('| ' + [r.col, r.date, ...fields].join(' | ') + ' |');
     }
     lines.push('', '</details>');
@@ -181,9 +185,9 @@ function history(asset, sheet) {
   return lines.join('\n');
 }
 
-export function renderDocs(data, previousReadme, market = {}) {
+export function renderDocs(data, previousReadme, market = {}, editorials = {}, archived = {}) {
   return {
-    'README.md': overview(data, previousReadme, market),
+    'README.md': overview(data, previousReadme, market, editorials, archived),
     'history/BTC.md': history('BTC', data.BTC),
     'history/ETH.md': history('ETH', data.ETH)
   };

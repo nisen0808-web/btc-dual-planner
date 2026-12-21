@@ -1,5 +1,5 @@
 // Run with Node 20+. The optional workbook adapter uses only Python's standard library.
-import { readFileSync, writeFileSync, renameSync, rmSync, existsSync, readdirSync } from 'node:fs';
+import { readFileSync, writeFileSync, renameSync, rmSync, existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join, resolve } from 'node:path';
 import { execFileSync } from 'node:child_process';
@@ -7,12 +7,13 @@ import { createHash } from 'node:crypto';
 import { parseArgs } from 'node:util';
 import { renderDocs } from './docs.mjs';
 import metrics from '../metrics.js';
+import {buildArchive} from './report-check.mjs';
 
 const root=dirname(dirname(fileURLToPath(import.meta.url)));
 const read=file=>readFileSync(join(root,file),'utf8');
 const hash=text=>createHash('sha256').update(text).digest('hex').slice(0,12);
 const {values:args}=parseArgs({options:{
-  workbook:{type:'string'}, 'as-of':{type:'string'}, strict:{type:'boolean',default:false}, market:{type:'string'}, check:{type:'boolean',default:false}
+  workbook:{type:'string'}, briefs:{type:'string'}, reports:{type:'boolean',default:false}, 'as-of':{type:'string'}, strict:{type:'boolean',default:false}, market:{type:'string'}, check:{type:'boolean',default:false}
 }});
 const old=existsSync(join(root,'data.js'))?read('data.js'):'';
 const parseField=name=>{
@@ -129,26 +130,36 @@ if(args.strict||args['as-of']){
 }
 outputs['release.json']=JSON.stringify({version,updated,sheets,volumeThrough},null,2)+'\n';
 for(const a of assets)metrics.enrich(a,data[a].days,data[a].funds);
-Object.assign(outputs,renderDocs(data,read('README.md'),market));
-
-let html=read('index.html');
-// List only published, unambiguous daily reports. Version the PNGs independently of market data.
-const archived={},reports=join(root,'reports');
-for(const date of (existsSync(reports)?readdirSync(reports):[]).sort()){
-  if(!/^\d{4}-\d{2}-\d{2}$/.test(date))continue;
+const reportDay=args['as-of']??sheets.BTC.date;
+const archived=buildArchive(root,data,{requiredDate:args.reports?reportDay:undefined});
+const oldBriefs=read('editorials.js').trim().match(/^window\.ETF_EDITORIALS=([\s\S]+);$/);
+check(oldBriefs,'Invalid editorials.js');
+const editorials=JSON.parse(oldBriefs[1]);
+if(args.briefs){
+  // Only the two exact dated text files are eligible, never a whole directory.
+  const entry={};
   for(const a of assets){
-    const file=join(reports,date,a+'-ETF-'+date+'.png');
-    if(!existsSync(file)||data[a].days.filter(r=>r.date===date).length!==1)continue;
-    const png=readFileSync(file);
-    check(png.length>24&&png.subarray(0,8).toString('hex')==='89504e470d0a1a0a'&&
-      png.readUInt32BE(16)===3200&&png.readUInt32BE(20)===2440,'Invalid report PNG '+file);
-    archived[a+'-'+date]=hash(png);
+    const name=a+'_现货ETF简介_'+reportDay+'.txt';
+    entry[a]=readFileSync(join(resolve(args.briefs),name),'utf8').replace(/^\uFEFF/,'').replace(/\r\n/g,'\n').trim();
+  }
+  editorials[reportDay]=entry;
+}
+if(args.reports)check(editorials[reportDay],'Missing official introductions for '+reportDay);
+for(const [day,notes] of Object.entries(editorials)){
+  check(/^\d{4}-\d\d-\d\d$/.test(day)&&notes&&Object.keys(notes).sort().join(',')==='BTC,ETH','Incomplete editorial pair '+day);
+  for(const a of assets){
+    const text=notes[a],rows=data[a].days.filter(d=>d.date===day);
+    check(rows.length===1&&typeof text==='string'&&text.includes(a)&&!/[<>\u0000]/.test(text)&&
+      text.includes(Number(day.slice(5,7))+'月'+Number(day.slice(8))+'日'),'Incorrect dated introduction '+a+' '+day);
   }
 }
+outputs['editorials.js']='window.ETF_EDITORIALS='+JSON.stringify(editorials,null,2).replaceAll('<','\\u003c')+';\n';
+Object.assign(outputs,renderDocs(data,read('README.md'),market,editorials,archived));
+let html=read('index.html');
 const manifest=/<script id="daily-archive" type="application\/json">[^<]*<\/script>/;
 check(manifest.test(html),'Missing daily archive in index.html');
 html=html.replace(manifest,'<script id="daily-archive" type="application/json">'+json(archived)+'</script>');
-for(const file of ['data.js','metrics.js','daily.js','app.js','style.css','volume-study.js','volume-study.css','research.js','research-view.js','research-view.css']){
+for(const file of ['data.js','metrics.js','daily.js','app.js','style.css','volume-study.js','volume-study.css','research.js','research-view.js','research-view.css','editorials.js','report-archive.js','report-archive.css','issuer-impact.js','issuer-impact.css']){
   const version=(file==='data.js'?assets.map(a=>data[a].days.at(-1).date).sort().at(-1)+'-':'')+hash(outputs[file]??read(file));
   const pattern=new RegExp('((?:href|src)="'+file.replace('.','\\.')+')(?:\\?v=[^"]*)?"','g');
   check(html.match(pattern)?.length===1,'Missing or duplicate asset in index.html: '+file);

@@ -2225,3 +2225,12 @@ html[data-night="1"] :is(.readerGraph,.receipt,.readerTable,.orgPanel,.briefAudi
  .stockRow:not(.stockLabels) small{display:inline;padding-right:6px}
  .stockRow.combined .stockPrice{display:none}
 }
+
+.volumeOverlay { margin: 18px 0; padding-block: 12px; border-block: 1px solid var(--line); }
+.volumeOverlay summary { cursor:pointer; font-weight:600; padding:6px 0; }
+.volumeOverlay[open] summary { margin-bottom:16px; }
+.readerTools .readerTabs, .stockTools .readerTabs, .duoTabs, .peerTools .seg { flex-wrap:wrap; }
+@media(max-width:640px){
+ .dailyCard .dailyBody p { line-height:1.72; margin:.6em 0; }
+ .readerTools .readerTabs button, .stockTools .readerTabs button { min-height:36px; }
+}

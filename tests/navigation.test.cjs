@@ -29,6 +29,9 @@ global.localStorage={getItem(){return null},setItem(){}};
 require(join(root,'data.js'));
 global.ETF_METRICS=require(join(root,'metrics.js'));
 global.ETF_DAILY=require(join(root,'daily.js'));
+global.ETF_RESEARCH=require(join(root,'research.js'));
+global.ETF_RESEARCH_VIEW=require(join(root,'research-view.js'));
+global.ETF_VOLUME=require(join(root,'volume-study.js'));
 const raw=fs.readFileSync(join(root,'app.js'),'utf8');
 const js=raw.split('initState();render();')[0];
 function checks(){
@@ -562,9 +565,11 @@ test('日报按钮实际调用复制，权限受限时保留完整可选正文',
   assert.equal(attempts.length,4);
   assert.equal(attempts[1],attempts[2]);
   assert.equal(attempts[1],attempts[0]+'\n\n'+attempts[3]);
-  assert.match(attempts[0],/5,911.94/);assert.match(attempts[3],/97.53%/);
+  assert.match(attempts[0],/5,911.94/);assert.match(attempts[3],/0\.61%/);
   assert.match(attempts[0],/72.58%/);assert.match(attempts[3],/92.93%/);
-  assert.doesNotMatch(attempts[1],/IBIT|ETHA|外合计/);
+  assert.match(attempts[1],/IBIT · [\d,]+ 股/);assert.match(attempts[1],/ETHA · [\d,]+ 股/);
+   assert.match(attempts[1],/ETHB · [\d,]+ 股/);assert.match(attempts[1],/ETHA \+ ETHB · [\d,]+ 股/);
+   assert.doesNotMatch(attempts[1],/不再计入|移出日|逐日剔除/);
   assert.equal(fallback.length,2);assert.ok(selected);
   assert.match(fallback[1],/近七个交易日机构净变化/);
   assert.match(fallback[1],/137,978.47/);
@@ -1063,3 +1068,27 @@ function stockViews(){
  assert.doesNotMatch(stockBlock(['2024-05-27']),/NaN|undefined|Infinity/);
 }
 test('成交量页分享与切换，日报图、机构、周报和历史明细匹配，同日两列只导出一次成交量',()=>run(stockViews));
+
+test('分析与双币默认使用七个交易日，兼容旧的自然日链接',()=>run(function ranges(){
+ initState();asset='BTC';current=dateSet('2026-12-18')[0];
+ duoRead();assert.equal(duo.preset,'paired7');assert.equal(duo.from,'2026-12-10');
+ insightRead();assert.equal(insight.span,'s7');assert.equal(insight.from,'2026-12-10');
+ for(const n of [7,30,90]){
+  insightRead(new URLSearchParams({span:'s'+n,to:'2026-12-18'}));
+  assert.equal(insightRecords().filter(x=>Number.isFinite(x.usd)).length,n);
+  duoRead(new URLSearchParams({span:'paired'+n,to:'2026-12-18'}));
+  assert.equal(duoRun(duo).rows.filter(x=>pairDay(x).valid).length,n);
+  insightRead(new URLSearchParams({span:''+n,to:'2026-12-18'}));assert.equal(insight.from,add('2026-12-18',1-n));
+ }
+}));
+test('研究、成交及报告导出使用相同选中日',()=>run(function selection(){
+ initState();asset='ETH';current=dateSet('2026-12-18')[0];
+ for(const html of [studyPage(),volumePage()]){
+  assert.doesNotMatch(html,/NaN|Infinity|undefined/);assert.match(html,/ETHA/);
+ }
+ for(const kind of ['week','month','']){
+  const {summary}=periodReport(kind);
+  assert.match(summary,/ETHA · /);assert.match(summary,/ETHB · /);assert.match(summary,/ETHA \+ ETHB · /);
+ }
+ assert.match(dailyNotes(asset,current).one.text,/9,994,019 股/);
+}));

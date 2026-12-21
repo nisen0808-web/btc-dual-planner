@@ -1,0 +1,67 @@
+/* Each fund has its own scale. Labels and dates remain visible on small screens. */
+.vs-study{
+  --vs-volume:#83b5d1; --vs-fast:#075f80; --vs-slow:#7651a4; --vs-event:#d26d16;
+  --vs-band:#fff3e2; color:var(--ink); border-top:1px solid var(--line);
+  margin:20px 0 24px; padding-top:14px; container-type:inline-size;
+  font-variant-numeric:tabular-nums
+}
+html[data-night="1"] .vs-study{
+  --vs-volume:#638caa; --vs-fast:#8edbf8; --vs-slow:#e2bcff; --vs-event:#ffb163;
+  --vs-band:#4b3626
+}
+.vs-title,.vs-head,.vs-key,.vs-card dl>div,.vs-history>div{
+  display:flex; justify-content:space-between; align-items:baseline; flex-wrap:wrap; gap:4px 10px
+}
+.vs-title{margin:0 0 8px}
+.vs-title>span,.vs-note{font-size:.8rem;line-height:1.6;color:var(--sub)}
+.vs-grid{display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:14px}
+.vs-card{
+  margin:0; border:1px solid var(--line); border-radius:12px; padding:16px;
+  background:var(--sheet); min-width:0; overflow-wrap:anywhere
+}
+.vs-head{gap:6px;align-items:center}
+.vs-head strong{font-weight:700;letter-spacing:.035em; font-size:1.02rem}
+.vs-now{margin-left:auto;font-size:1.04rem;font-weight:650}
+.vs-alert{font-size:.73rem; border-radius:4px; padding:3px 6px; font-weight:600;
+  background:var(--vs-band); color:var(--caution)}
+.vs-card .vs-plot{width:100%;height:auto;display:block;margin:10px 0 6px;color:var(--sub)}
+.vs-plot text{fill:currentColor;font:13px Arial,sans-serif}
+.vs-bars,.vs-line{color:var(--vs-volume)}
+.vs-fast{color:var(--vs-fast)}
+.vs-slow{color:var(--vs-slow)}
+.vs-plot .vs-spike{fill:var(--vs-event)}
+.vs-plot .vs-line path,.vs-plot .vs-fast path,.vs-plot .vs-slow path{
+  stroke-width:2.1;stroke-linejoin:round;stroke-linecap:round;pointer-events:none
+}
+.vs-plot .vs-slow path{stroke-dasharray:6 4}
+.vs-key{font-size:.78rem; font-weight:600; line-height:1.55; gap:4px 6px}
+.vs-key span::before{content:"";display:inline-block;vertical-align:middle;border-top:2px solid currentColor;
+  width:17px;margin-right:5px}
+.vs-key .vs-slow::before{border-top-style:dashed}
+.vs-card dl{margin:12px 0 0; padding-top:9px; border-top:1px solid var(--line)}
+.vs-card dl>div,.vs-history>div{font-size:.82rem; line-height:1.6; padding:3px 0; gap:0 7px}
+.vs-card dl>div:nth-child(3){border-top:1px dashed var(--line);margin-top:7px;padding-top:9px}
+.vs-card dt{color:var(--sub)}
+.vs-card dd{margin:0 0 0 auto;font-weight:600}
+.vs-hot{color:var(--caution)}
+.vs-history{font-size:.8rem;border-top:1px solid var(--line); margin-top:9px; max-height:220px;overflow:auto}
+.vs-history summary{color:var(--caution);cursor:pointer;padding:12px 0 4px;font-weight:600}
+.vs-note{margin-top:10px}
+@container (max-width: 960px){
+  .vs-grid{grid-template-columns:1fr}
+  .vs-card{display:grid;grid-template-columns: minmax(0,1.1fr) minmax(0,1fr);column-gap:20px}
+  .vs-head,.vs-history{grid-column:1 / -1}
+  .vs-card .vs-plot,.vs-key{grid-column:1}
+  .vs-card dl{grid-column:2;grid-row:2/4;align-self:center;border:0;margin:0;padding:0}
+}
+@container (max-width: 620px){
+  .vs-card{display:block;padding:12px}
+  .vs-card dl{border-top:1px solid var(--line);margin-top:12px;padding-top:8px}
+  .vs-title{display:block}
+  .vs-head strong,.vs-now{font-size:1rem}
+}
+@container (max-width: 335px){
+  .vs-key,.vs-card dl>div,.vs-history>div{font-size:.75rem}
+  .vs-key span::before{width:11px;margin-right:3px}
+  .vs-card .vs-plot text{font-size:16px}
+}

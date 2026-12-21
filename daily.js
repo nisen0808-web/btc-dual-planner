@@ -112,13 +112,13 @@
 
   function productSummary(c){
     if(!c?.breakdown) return '';
-    const {groups:{up,down,flat},share,offset}=c.breakdown;
+    const {groups:{up,down,flat},lead,share,offset}=c.breakdown;
     const parts=[];
     const concentrated=up.rows.length>1 && share>=.8;
     for(const g of [up,down]){
       if(!g.rows.length) continue;
       parts.push(g.rows.length+' 只产品'+(g.rows.length>1?'合计':'')+g.name+' '+num(g.to)+' 枚');
-      if(g===up && concentrated) parts.push('其中一只占比 '+percent(share));
+      if(g===up && concentrated) parts.push('其中 '+fundCode(lead.code)+' 的占比'+(share*100>=99.995?'':'为 ')+percent(share));
     }
     if(flat.rows.length) parts.push(flat.rows.length+' 只持平');
     if(!concentrated && offset && offset<1) parts.push((up.to<-down.to?'增持量抵消了减持量的 ':'减持量抵消了增持量的 ')+percent(offset));
@@ -305,42 +305,67 @@
     if(x<100 && x>=99.995) return '接近 100%';
     return num(x)+'%';
   }
+  // BTC and ETH are also share tickers. Spell them out when used as funds.
+  function fundCode(code){
+    return code==='BTC'||code==='ETH'?'灰度迷你基金 '+code:code;
+  }
+  function shortName(g){
+    return g.name?.match(/（(贝莱德|灰度|富达|摩根士丹利|富兰克林邓普顿)）/)?.[1]||g.name||'';
+  }
+  function issuerLabel(g){
+    if(g.parts.length>1)return shortName(g)||g.parts.map(p=>p.code).join(' 和 ');
+    const code=g.parts[0].code;
+    return code==='BTC'||code==='ETH'?fundCode(code):[shortName(g),code].filter(Boolean).join('的 ');
+  }
+  function internalDivergence(f,sheet){
+    const day=issuers(sheet,f,1);
+    if(!day||!day.net)return '';
+    const pair=day.groups.find(g=>g.parts.length===2&&g.net*day.net<0&&
+      g.parts[0].net*g.parts[1].net<0&&Math.min(...g.parts.map(p=>Math.abs(p.net)))>=Math.max(.01,Math.abs(day.net)));
+    if(!pair)return '';
+    const counter=day.groups.find(g=>g.net*day.net>0&&Math.abs(g.net)>=.01);
+    if(!counter)return '';
+    const parts=pair.parts.slice().sort((a,b)=>Math.abs(b.net)-Math.abs(a.net));
+    const pieces=parts.map(p=>(['BTC','ETH'].includes(p.code)?'迷你基金 ':' ')+p.code+' '+net(p.net));
+    return (shortName(pair)?shortName(pair)+'的':'')+pieces.join('，旗下的')+'，两只合计'+net(pair.net)+'。'+issuerLabel(counter)+' '+(counter.parts.length>1?'合计':'')+net(counter.net)+'。';
+  }
   function focus(f){
     const g=f.driver, d=f.row.delta;
     if(!g) return '';
     const verb=side(d);
-    const names=g.top.length===1?'一只产品':'两只产品合计';
+    const names=g.top.map(t=>fundCode(t.code)).join(' 和 '), combined=g.top.length>1?'合计':'';
     if(Math.sign(g.rest)===-Math.sign(d) && Math.abs(g.rest)>=.01){
-      return '其中'+names+'就'+verb+'了 '+num(g.group)+' 枚，其余产品合计反而'+net(g.rest)+'。';
+      return '其中 '+names+' '+combined+net(g.group)+'，其余产品合计'+net(g.rest)+'。';
     }
-    if(g.regions.length===2 && g.regions.every(r=>r.delta*d>0)){
-      return g.regions.map(r=>r.name+'的产品'+net(r.delta)).join('，')+'。';
-    }
+    if(g.count===1) return '当天只有 '+names+' '+verb+'，共 '+num(g.gross)+' 枚。';
+    if(g.count===g.top.length) return names+' 分别'+verb+' '+num(g.top[0].change)+' 枚和 '+num(g.top[1].change)+' 枚。';
     if(g.share>=.8 && Math.abs(g.gross)>=.01){
-      if(g.count===1) return '当天只有一只产品'+verb+'，共'+verb+' '+num(g.gross)+' 枚。';
-      if(g.count===g.top.length) return '当天只有两只产品'+verb+'，分别'+verb+' '+num(g.top[0].change)+' 枚和 '+num(g.top[1].change)+' 枚。';
-      return '当天有 '+g.count+' 只产品'+verb+'，其中'+percent(g.share)+' 的'+verb+'量集中在'+(g.top.length===1?'一只':'两只')+'产品上。';
+      return names+' '+combined+net(g.group)+'，占当天总'+verb+'量的 '+percent(g.share)+'。';
     }
-    return '当天有 '+g.count+' 只产品'+verb+'，其中'+verb+'最多的'+names+verb+' '+num(g.group)+' 枚。';
+    return '当天有 '+g.count+' 只产品'+verb+'，其中 '+names+' '+combined+net(g.group)+'。';
   }
-  function rolling(f){
-    if(!f.roll) return '';
-    const {previous,out,shift}=f.roll, d=f.row.delta;
-    const before='截至上一个交易日，七天合计'+net(previous)+'，计入'+stamp(f.row.date)+'后'+net(f.net)+'。';
-    if(!shift) return before+'新计入和移出的两天净变化相同。';
-    const date=relativeDay(out,f.row);
-    const old=date+net(out.delta);
-    const comparable=previous*f.net>0, verb=side(previous);
-    const action=Math.abs(previous)>Math.abs(f.net)?'减少':'增加';
-    const change=comparable?'和上一个交易日相比，七日净'+verb+'量从 '+num(previous)+' 枚'+(action==='减少'?'降':'升')+'到 '+num(f.net)+' 枚。':before;
-    if(out.delta*d<0 && comparable && Math.abs(out.delta)>Math.abs(d)){
-      const share=percent(out.delta/shift);
-      return change+'但这次'+action+'的 '+num(shift)+' 枚中，有 '+share+' 是因为'+date+'净'+side(out.delta)+'的 '+num(out.delta)+' 枚不再计入，只有 '+num(d)+' 枚来自当天的'+side(d)+'。';
-    }
-    if(!out.delta) return change;
-    if(d*shift<0 || !d) return change+old+'，这笔数据不再计入，对七日合计的影响大于当天的变化。';
-    if(out.delta*d<0) return change+'除了当天的变化，'+date+'净'+side(out.delta)+'的 '+num(out.delta)+' 枚也不再计入。';
-    return change+'当天的净'+side(d)+'量比刚移出统计的'+date+(Math.abs(d)>Math.abs(out.delta)?'多':'少')+'了 '+num(shift)+' 枚。';
+
+  // Name each product when a combined number would obscure opposite moves.
+  // Calculate from the complete pair alone, independently of other listings.
+  function splitPair(sheet,w,codes){
+    const ids=codes.map(code=>sheet.funds.findIndex(p=>p.code===code));
+    if(w.length!==7||ids.includes(-1)||!w.every(r=>ids.every(j=>r.p[j].every(finite))))return '';
+    const [a,b]=ids.map(j=>w.reduce((n,r)=>n+units(r.p[j][1]),0));
+    if(a*b>=0)return '';
+    return codes[0]+' '+net(value(a))+'，'+codes[1]+' '+net(value(b))+'，两只合计'+net(value(a+b));
+  }
+
+  // Rank institutions by net movement over one common set of complete dates.
+  function weeklyFocus(f,sheet,period='近七个交易日，'){
+    if(!f.window.length)return '';
+    const split=f.asset==='ETH'&&splitPair(sheet,f.window,['ETHA','ETHB']);
+    if(split)return period+split+'。';
+    const groups=issuers(sheet,f,7)?.groups;
+    if(!groups?.length)return '';
+    const up=groups.find(g=>g.net>0),down=groups.find(g=>g.net<0);
+    if(!up||!down||Math.min(up.net,-down.net)<.01)return '';
+    const label=g=>issuerLabel(g)+' '+(g.parts.length>1?'合计':'')+net(g.net);
+    return period+label(up)+'，'+label(down)+'。';
   }
 
   function relativeDay(r,end){
@@ -365,9 +390,9 @@
     const others='其余 '+(c.products.length-1)+' 只产品合计';
     if(d.from*d.to>0){
       const verb=Math.abs(d.from)>Math.abs(d.to)?'降至':'增至';
-      return start+'其中一只产品'+single+'，'+others+'净'+side(d.to)+'量反而从 '+num(d.from)+' 枚'+verb+' '+num(d.to)+' 枚。';
+      return start+'其中 '+fundCode(p.code)+' '+single+'，'+others+'净'+side(d.to)+'量反而从 '+num(d.from)+' 枚'+verb+' '+num(d.to)+' 枚。';
     }
-    return start+'其中一只产品'+single+'，'+others+'在前七天'+net(d.from)+'，最近七天'+net(d.to)+'。';
+    return start+'其中 '+fundCode(p.code)+' '+single+'，'+others+'在前七天'+net(d.from)+'，最近七天'+net(d.to)+'。';
   }
 
   function omissionSummary(f){
@@ -435,7 +460,9 @@
     const pair=w.map(r=>units(r.p[ids[0]][1])+units(r.p[ids[1]][1]));
     const rest=w.map((r,i)=>units(r.delta)-pair[i]);
     const name=codes.join(' 和 ');
+    const issuer=f.asset==='ETH'&&ids.every(j=>sheet.funds[j].name?.includes('贝莱德'))?'贝莱德的 ':' ';
     const sum=arr=>value(arr.reduce((a,b)=>a+b,0));
+    const split=splitPair(sheet,w,codes);
     const current=stamp(f.row.date)+'，'+f.asset+' 现货 ETF '+net(d);
     if(f.run>=2 && f.run<=7 && Math.abs(d)<Math.abs(w[5].delta) &&
        pair[5]*d>0 && pair[6]*d>0 && rest[5]*d<0 && rest[6]*d>0){
@@ -444,16 +471,17 @@
       if(held*d<=0 || Math.abs(held)>Math.abs(f.runNet))return null;
       return {
         title:'连续'+count(f.run)+'个交易日'+side(d)+'，当日净'+side(d)+'量减少了 '+change,
-        lead:current+'。这'+count(f.run)+'天合计'+net(f.runNet)+'，其中 '+name+' 合计'+net(held)+'，占 '+percent(held/f.runNet)+'。',
-        detail:relativeDay(w[5],f.row)+'，这两只产品合计'+net(value(pair[5]))+'，当天其余产品合计'+net(value(rest[5]))+'。到了'+stamp(f.row.date)+'，两只产品合计'+net(value(pair[6]))+'，其余产品转为'+net(value(rest[6]))+'。'
+        lead:current+'。从'+relativeDay(w[7-f.run],f.row)+'到'+stamp(f.row.date)+'，连续'+count(f.run)+'个交易日合计'+net(f.runNet)+'，其中 '+name+' 合计'+net(held)+'，占 '+percent(held/f.runNet)+'。',
+        detail:relativeDay(w[5],f.row)+'，这两只产品合计'+net(value(pair[5]))+'，当天其余产品合计'+net(value(rest[5]))+'。到了'+stamp(f.row.date)+'，两只产品合计'+net(value(pair[6]))+'，其余产品转为'+net(value(rest[6]))+'。'+(split?'近七个交易日，'+split+'。':'')
       };
     }
     const n=pair.filter(x=>x*d>0).length, m=rest.filter(x=>x*d<0).length;
     if(n>=5 && m>=5 && pair[6]*d>0 && rest[6]*d<0 && sum(pair)*d>0 && sum(rest)*d<0){
+      const both=split||name+' 合计'+net(sum(pair));
       return {
-        title:'近七个交易日，'+name+' 有'+count(n)+'天净'+side(d)+'，其余产品有'+count(m)+'天净'+side(-d),
-        lead:current+'。其中 '+name+' 合计'+net(value(pair[6]))+'，其余产品合计'+net(value(rest[6]))+'。',
-        detail:'这七天，'+name+' 合计'+net(sum(pair))+'，其余产品合计'+net(sum(rest))+'。全部产品合计'+net(f.net)+'。'
+        title:'近七个交易日，'+name+' 合计后有'+count(n)+'天净'+side(d)+'，其余产品合计有'+count(m)+'天净'+side(-d),
+        lead:current+'。其中'+issuer+name+' 合计'+net(value(pair[6]))+'，其余产品合计'+net(value(rest[6]))+'。',
+        detail:'近七个交易日，'+both+'，其余产品合计'+net(sum(rest))+'。全部产品合计'+net(f.net)+'。'
       };
     }
     return null;
@@ -472,7 +500,7 @@
     }else if(d===0){
       title='当天持仓净变化为零';
       lead=w.length?breadth(f):'原表总持仓为 '+num(row.total)+' 枚。';
-      detailLine=rolling(f);
+      detailLine=weeklyFocus(f,sheet,'同期，');
     }else{
       const verb=side(d), opposite=d>0?'减持':'增持';
       const reversal=run===1 && prior>=2, split=run>=2 && run<7 && w.length && prior>=7-run;
@@ -493,22 +521,25 @@
         const regions=driver?.regions;
         const pair=regions?.length===2&&regions.every(r=>r.delta*d>0 && Math.abs(r.delta/d-.5)<.05);
         lead=date+'，'+subject+' '+n+(pair?'，'+regions.map(r=>r.name).join('和')+'的产品各占约一半':'')+'。此前'+count(prior)+'个交易日合计'+net(priorNet)+'，'+
-          (small?'算上这一天，仍'+net(left)+'。':left?'一天就全部抵消，还多'+verb+'了 '+num(left)+' 枚。':'两者正好抵消。');
-        detailLine=rolling(f)||((w.length?'最近七个交易日合计'+net(f.net)+'。':'')+(!pair?focusLine:''));
+          (small?(prior===6?'最近七个交易日仍':'算上这一天，仍')+net(left)+'。':left?'一天就全部抵消，还多'+verb+'了 '+num(left)+' 枚。':'两者正好抵消。');
+        const internal=internalDivergence(f,sheet);
+        const splitClasses=f.asset==='ETH'&&splitPair(sheet,w,['ETHA','ETHB']);
+        detailLine=(internal||weeklyFocus(f,sheet)||(pair?'':focusLine))+
+          (internal&&splitClasses?'近七个交易日，'+splitClasses+'。':'')+
+          (w.length&&prior!==6?'全部产品七日合计'+net(f.net)+'。':'');
       }else if(split){
         const front=total(w.slice(0,7-run)), start=run===6?'第一天':'前'+count(7-run)+'天', end=count(run);
         const full=Math.abs(runNet)>=Math.abs(front);
         title='连续'+end+'天'+verb+'，'+(full?(d>0?'补回':'抵消')+'了'+start+'的全部'+opposite:'七日合计仍是净'+opposite);
         lead='最近七个交易日，'+start+net(front)+'，后'+end+'天'+net(runNet)+'，七天合计'+net(f.net)+'。';
-        if(f.roll && f.roll.previous*f.net>0 && Math.abs(f.net)>2*Math.abs(f.roll.previous) && f.roll.out.delta*d<0)
-          lead+='截至上一个交易日，七天合计只'+net(f.roll.previous)+'，这次除了当天的'+verb+'，'+relativeDay(f.roll.out,row)+'净'+opposite+'的 '+num(f.roll.out.delta)+' 枚也不再计入。';
-        detailLine=current+focusLine;
+        detailLine=current+focusLine+weeklyFocus(f,sheet);
       }else{
         title=run>=2?'连续'+count(run)+'个交易日'+verb+'，合计'+net(runNet):
           (prior?'由'+opposite+'转为'+verb+'，当天'+n:'当天'+n);
         lead=current+focusLine;
         if(w.length && run>=7) detailLine='最近七个交易日每天都在'+verb+'，共'+net(f.net)+'。当日'+verb+'量占其中的 '+percent(d/f.net)+'。';
-        else if(w.length) detailLine=rolling(f)||breadth(f);
+        else if(w.length) detailLine=breadth(f);
+        if(w.length) detailLine+=weeklyFocus(f,sheet,'同期，');
       }
     }
     const ranking=dayRank(f,90)||dayRank(f,30);
@@ -518,7 +549,8 @@
     const productLine=productSummary(f.comparison);
     const omissionLine=omissionSummary(f);
     const text=[header,title,...paragraphs,omissionLine,[comparisonLine,productLine].filter(Boolean).join('\n'),f.warning].filter(Boolean).join('\n\n');
-    return {f,header,title,paragraphs,ranking,rankLine,omissionLine,comparisonLine,productLine,text};
+    const brief=[f.usable&&d?'':title,lead,detailLine,f.warning].filter(Boolean).join('\n');
+    return {f,header,title,paragraphs,ranking,rankLine,omissionLine,comparisonLine,productLine,text,brief};
   }
 
   // Use the same set of disclosed products on every date. An unavailable

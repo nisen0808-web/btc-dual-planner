@@ -10,7 +10,7 @@ for(const a of ['BTC','ETH']) metrics.enrich(a,db[a].days,db[a].funds);
 const result=(a,date,col)=>daily.report(a,db[a],db[a].days.findIndex(r=>r.date===date&&(!col||r.col===col)));
 const ticks=n=>Math.round(n*1e8);
 const sum=rows=>rows.reduce((n,d)=>n+ticks(d.delta),0);
-test('12月16日的减持集中度、反向回补与七日移出',()=>{
+test('12月16日的减持集中度和反向回补，滚动变化留在核算数据中',()=>{
   const b=result('BTC','2026-12-16'),e=result('ETH','2026-12-16');
   assert.equal(b.f.run,5);assert.equal(b.f.runNet,-23035.8335856);
   assert.equal(b.f.driver.group,-5911.9404);assert.equal(b.f.driver.rest,22.4178244);
@@ -18,7 +18,8 @@ test('12月16日的减持集中度、反向回补与七日移出',()=>{
   for(const x of ['12,540.67','23,035.83','10,495.16','5,911.94','22.42'])assert.ok(b.text.includes(x));
   assert.equal(e.f.prior,3);assert.equal(e.f.priorNet,-36661.39880275);
   assert.equal(e.f.roll.shift,8985.0019217);assert.equal(e.f.roll.out.delta,-8762.77758235);
-  for(const x of ['0.61%','97.53%','222.22','8,762.78','20,179.42','美国和香港'])assert.ok(e.text.includes(x));
+  for(const x of ['0.61%','222.22','20,179.42','美国和香港','ETHA','ETHB'])assert.ok(e.text.includes(x));
+  assert.doesNotMatch(e.text,/不再计入|刚移出|97\.53%/);
 });
 test('全部日报的有效日、移出日、连续变化与减持或增持明细分别核算',()=>{
   const readme=readFileSync(join(root,'README.md'),'utf8');
@@ -27,7 +28,7 @@ test('全部日报的有效日、移出日、连续变化与减持或增持明�
     for(const [i,row] of s.days.entries()){
       const note=daily.report(a,s,i), {f,text,paragraphs}=note;
       assert.ok(text.includes(row.date)&&text.includes(' '+row.col+' 列'));
-      assert.doesNotMatch(text,/undefined|NaN|Infinity|null|[<>$]|美元|贝莱德|富达|灰度|[；：]/u);
+      assert.doesNotMatch(text,/undefined|NaN|Infinity|null|[<>$]|美元|不再计入|刚移出|[；：]/u);
       if(i===s.days.length-1){
         for(const p of [...paragraphs,note.comparisonLine,note.productLine,note.omissionLine].filter(Boolean)){
           assert.ok(readme.includes(p),a+' '+row.date+' '+p);
@@ -89,7 +90,7 @@ test('零值中断连涨跌，缺项阻断归因，长连增仍按七天计算�
   assert.equal(daily.report('BTC',sheet,7).f.driver,null);
 });
 
-test('断点后注明连续统计起点，两只全量时直接列数字，跨年移出保留年份',()=>{
+test('断点后注明连续统计起点，两只全量时直接列数字，跨年保留原始日期但不展开滚动解释',()=>{
   const row=(d,i)=>({date:'2026-02-'+String(i+1).padStart(2,'0'),total:500,delta:d,col:'A',p:[[300,d],[200,0]]});
   const sheet={funds:[{code:'A',region:'美国'},{code:'B',region:'美国'}],days:[null,1,1,1,1,1,1,1,1,1].map(row)};
   sheet.days[5].date=sheet.days[6].date;
@@ -103,7 +104,8 @@ test('断点后注明连续统计起点，两只全量时直接列数字，跨�
   ['2025-12-26','2025-12-29','2025-12-30','2025-12-31','2026-01-02','2026-01-05',
    '2026-01-06','2026-01-07','2026-01-08'].forEach((v,i)=>sheet.days[i].date=v);
   const cross=daily.report('BTC',sheet,8);
-  assert.match(cross.text,/2025年12月29日/);
+  assert.equal(cross.f.roll.out.date,'2025-12-29');
+  assert.doesNotMatch(cross.text,/2025年12月29日|不再计入/);
 });
 
 test('细小差额不可归因，回补比例按显示口径判断，七日含零时列齐七天',()=>{
@@ -137,7 +139,7 @@ test('七日逐日滚动与两段独立比较分开，剔除单只后可核算�
     assert.deepEqual(c.driver.top,{code,from,to,shift:(ticks(to)-ticks(from))/1e8});
     assert.equal(c.driver.from,left);assert.equal(c.driver.to,right);
     assert.ok(text.includes(comparisonLine)&&comparisonLine.includes(pct));
-    assert.ok(!text.includes(code));
+    assert.ok(comparisonLine.includes(code));
     assert.deepEqual([c.before.negative,c.after.negative],a==='BTC'?[5,5]:[7,4]);
   }
 });
@@ -198,8 +200,12 @@ test('未标日期的列在正序与倒序均阻断比较。七日、滚动和�
   assert.ok(result('BTC','2025-07-02').f.roll);
   assert.equal(result('BTC','2025-07-10').f.comparison,null);
   assert.equal(result('BTC','2025-07-11').f.comparison.before.days[0].date,'2025-06-23');
-  const sheet={...db.ETH,loose:[{col:'J'}]};
-  assert.equal(sheet.days.at(-1).col,'I');
+  // New ETH data shifts every column to the right. Fixture the reverse order
+  // and the missing middle column independently from the current workbook.
+  const days=db.ETH.days.filter(r=>r.date<='2026-12-18').slice(-8)
+    .map((r,i)=>({...r,col:String.fromCharCode('W'.charCodeAt(0)-i*2)}));
+  const sheet={...db.ETH,days,loose:[{col:'J'}]};
+  assert.equal(daily.facts('ETH',{...sheet,loose:[]},days.length-1).window.length,7);
   const f=daily.facts('ETH',sheet,sheet.days.length-1);
   assert.equal(f.gap,'J');assert.equal(f.window.length,0);
 });

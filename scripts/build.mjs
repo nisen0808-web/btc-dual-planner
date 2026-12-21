@@ -12,7 +12,7 @@ const root=dirname(dirname(fileURLToPath(import.meta.url)));
 const read=file=>readFileSync(join(root,file),'utf8');
 const hash=text=>createHash('sha256').update(text).digest('hex').slice(0,12);
 const {values:args}=parseArgs({options:{
-  workbook:{type:'string'}, market:{type:'string'}, check:{type:'boolean',default:false}
+  workbook:{type:'string'}, 'as-of':{type:'string'}, strict:{type:'boolean',default:false}, market:{type:'string'}, check:{type:'boolean',default:false}
 }});
 const old=existsSync(join(root,'data.js'))?read('data.js'):'';
 const parseField=name=>{
@@ -117,12 +117,22 @@ const sheets=Object.fromEntries(assets.map(a=>{
   held:r.p.filter(p=>p[0]!=null).length,complete:r.p.filter(p=>p[0]!=null&&p[1]!=null).length}];
 }));
 const volumeThrough=Object.fromEntries(tickers.map(k=>[k,Object.keys(sipVolume[k]).at(-1)??null]));
+if(args.strict||args['as-of']){
+  const day=args['as-of']??sheets.BTC.date;
+  for(const a of assets){
+    check(sheets[a].date===day&&data[a].days.filter(r=>r.date===day).length===1,a+' expected one latest record on '+day);
+    check(sheets[a].complete>0&&sheets[a].complete===sheets[a].held,'Incomplete changes for held funds on '+day);
+  }
+  if(args.strict)for(const k of tickers){
+    check(volumeThrough[k]===day&&sipVolume[k][day][1]>0,'Missing or misaligned SIP data for '+k+' on '+day);
+  }
+}
 outputs['release.json']=JSON.stringify({version,updated,sheets,volumeThrough},null,2)+'\n';
 for(const a of assets)metrics.enrich(a,data[a].days,data[a].funds);
-Object.assign(outputs,renderDocs(data,read('README.md')));
+Object.assign(outputs,renderDocs(data,read('README.md'),market));
 
 let html=read('index.html');
-for(const file of ['data.js','metrics.js','daily.js','app.js','style.css']){
+for(const file of ['data.js','metrics.js','daily.js','app.js','style.css','volume-study.js','volume-study.css','research.js','research-view.js','research-view.css']){
   const version=(file==='data.js'?assets.map(a=>data[a].days.at(-1).date).sort().at(-1)+'-':'')+hash(outputs[file]??read(file));
   const pattern=new RegExp('((?:href|src)="'+file.replace('.','\\.')+')(?:\\?v=[^"]*)?"','g');
   check(html.match(pattern)?.length===1,'Missing or duplicate asset in index.html: '+file);

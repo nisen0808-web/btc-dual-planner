@@ -2258,3 +2258,39 @@ html[data-night="1"] #main .readerModes .briefSave{background:#225d81!important;
 @media(max-width:365px){
  #main .readerModes .briefSave span{display:none}
 }
+/* Distinguish the shared BTC / ETH export from the selected asset's PNG. */
+#main .duoSave{
+ display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:38px;
+ padding:0 13px;border:1px solid #182b40;background:#182b40;color:white;
+ font-size:.86rem;font-weight:680;white-space:nowrap;border-radius:7px
+}
+#main .duoSave:hover{background:#304961}
+#main .duoSave:focus-visible{outline:3px solid #60acdd;outline-offset:2px}
+#main .duoSave:disabled{opacity:.68;cursor:progress}
+.duoMarks{display:inline-flex;align-items:center;flex-shrink:0}
+#main .duoMarks svg.coin{width:21px;height:21px}
+#main .duoMarks svg.coin+svg.coin{margin-left:-6px;border-radius:50%;box-shadow:0 0 0 1px #182b40}
+#main .readerModes:has(.duoSave) .briefSave{color:var(--main);background:var(--sheet);border-color:var(--line)}
+#main .readerModes:has(.duoSave) .briefSave span{color:inherit;border-color:var(--line)}
+#main .readerModes:has(.duoSave) .briefSave:hover{background:var(--mist)}
+html[data-night="1"] #main .duoSave{border-color:#7991a6!important;background:#203f5b!important;color:white!important}
+.duoIntro:has(.duoSave){flex-wrap:wrap}
+@media(max-width:880px){
+ #main .duoSave{min-height:42px}
+ #main .readerModes .duoSave{padding-inline:9px;font-size:.81rem}
+ #main .readerModes:has(.duoSave) .briefSave{margin-right:auto}
+}
+@media(max-width:530px){
+ #main .readerModes:has(.duoSave){display:flex;gap:4px;justify-content:space-between}
+ #main .readerModes:has(.duoSave) .briefSave span{display:none}
+ #main .readerModes:has(.duoSave) button{font-size:.76rem;padding-inline:6px;gap:4px}
+ #main .readerModes .duoMarks svg.coin{width:19px;height:19px}
+ .duoIntro .duoSave{width:100%}
+}
+@media(max-width:365px){
+ #main .readerModes:has(.duoSave) button{font-size:.72rem;padding-inline:5px}
+ #main .readerModes:has(.duoSave) .briefSave svg{display:none}
+}
+@media(max-width:335px){
+ #main .readerModes .duoSave .duoMarks{display:none}
+}

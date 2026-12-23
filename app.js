@@ -251,6 +251,44 @@ function pngFile(filename,height,draw,done=()=>{}){
   },'image/png');
  }catch{done();toast(tr('浏览器无法绘制高清图片。','Unable to render a high-resolution image.'))}
 }
+function duoBriefButton(){
+ const title=page===4?'按所选区间和范围保存 BTC 与 ETH 净变化对比图':
+  tr('截至所选日期，比较近七个披露日的美国 BTC 与 ETH 现货 ETF','Compare US spot BTC and ETH ETFs over the last seven reporting dates');
+ return '<button type="button" class="duoSave" data-do="duoPNG" title="'+esc(title)+'" aria-label="'+
+   tr('保存 BTC + ETH 双币简报 PNG','Save BTC + ETH comparison PNG')+'"><span class="duoMarks">'+coin('BTC')+coin('ETH')+'</span>'+
+   tr('双币简报 PNG','BTC + ETH PNG')+'</button>';
+}
+// The comparison uses reported daily changes and actual historical closes.
+// Both sides must be present on the same date. Never backfill an unmatched date.
+function saveDuoBrief(el){
+ if(el.disabled||!(page===4&&duo||page===0&&!lens&&current?.date))return;
+ const api=window.ETF_DUO_BRIEF;
+ if(!api)return toast(tr('请刷新网页后再保存双币简报。','Refresh the page to load the comparison.'));
+ const config=page===4?duo:{scope:'us',to:current.date};
+ const dates=[...new Set(duoAssets.flatMap(a=>[...db[a].lookup.keys()]))].sort();
+ function read(date,scope){
+  const pair={date};
+  for(const a of duoAssets){
+   const list=db[a].lookup.get(date);
+   if(list?.length!==1)return null;
+   const r=list[0];
+   if(r.covered===false)return null;
+   const {h,d,funds}=scopeAmounts(a,r,scope);
+   const required=duoScopes[scope][a==='BTC'?1:2];
+   if(!Number.isFinite(h)||partialNames(funds).length)return null;
+   if(required&&(funds.length!==required.length||funds.some(f=>!Number.isFinite(f.hold))))return null;
+   const universe=scope==='source'?r.regions:funds.filter(f=>Number.isFinite(f.hold)).map(f=>f.code);
+   pair[a]={h,d,price:priceAt(a,date),universe:universe.join('|')};
+  }
+  return pair;
+ }
+ const model=api.snapshot({...config,english,dates,scopes:duoScopes,read,flowTotals,sumUnits});
+ if(!model)return toast(tr('所选日期缺少可配对的 BTC 和 ETH 数据，请换一个交易日。','Choose a date with matching BTC and ETH records.'));
+ el.disabled=true;el.setAttribute('aria-busy','true');
+ pngFile(model.filename,api.height,c=>api.draw(c,model),()=>{
+  el.disabled=false;el.removeAttribute('aria-busy');
+ });
+}
 function saveBriefPNG(el){
  if(page!==0||lens||!current?.date||el.disabled)return;
  const api=window.ETF_BRIEF;
@@ -1104,6 +1142,7 @@ document.addEventListener('click',e=>{
   case 'peerSpan':if([7,30,90].includes(i)){peerSpan=i;stateURL();const box=el.closest('.peerCompare');box.outerHTML=peerPanel(true);$('.peerCompare [aria-pressed="true"]')?.focus?.({preventScroll:true})}break;
   case 'reportPNG':saveDailyImage();break;
   case 'briefPNG':saveBriefPNG(el);break;
+  case 'duoPNG':saveDuoBrief(el);break;
   case 'previewReport':case 'viewArchive':window.ETF_ARCHIVE?.open(asset,current.date,modal,action==='previewReport');break;
   case 'copyFull':copyDaily(false,false,true);break;
   case 'rowsCSV':saveHistoryRows();break;
@@ -1882,7 +1921,7 @@ function toolRow(){
   esc(asset+' · '+current.date+tr(' · 保存带 @PhyrexNi 水印的横版简报',' · Save a landscape brief with the @PhyrexNi watermark'))+'">'+
   ico('download',17)+tr('保存 PNG','Save PNG')+'<span>'+asset+tr(' 简报',' brief')+'</span></button>':'';
  return '<div class="readerTools"><div class="readerTabs">'+pages.map(([v,t])=>actionBtn('reader',v,t,lens===v)).join('')+'</div><div class="readerModes">'+
- save+actionBtn('language','',tr('English','中文'),english)+actionBtn('appearance','',night?tr('浅色','Light'):tr('深色','Dark'),night)+'</div></div>';
+ (save?duoBriefButton()+save:'')+actionBtn('language','',tr('English','中文'),english)+actionBtn('appearance','',night?tr('浅色','Light'):tr('深色','Dark'),night)+'</div></div>';
 }
 function theme(){
  const root=document.documentElement;
@@ -3856,7 +3895,7 @@ function duoControls(){
  const c=duo,rows=duoData.all,from=rows[0]?.date,to=rows.at(-1)?.date;
  const date=(key,label)=>`<input class="field" aria-label="${label}" type="date" min="${from}" max="${to}" value="${c[key]}" id="duo-${key}">`;
  return `<div class="duoControls">
-  <div class="duoIntro"><h1>BTC 与 ETH 对比</h1>${opt('duo-scope',Object.entries(duoScopes).map(([id,a])=>[id,a[0]]),c.scope,'对比范围')}</div>
+  <div class="duoIntro"><h1>BTC 与 ETH 对比</h1>${opt('duo-scope',Object.entries(duoScopes).map(([id,a])=>[id,a[0]]),c.scope,'对比范围')}${duoBriefButton()}</div>
   <div class="duoRight"><div class="duoTabs" role="group" aria-label="对比时段">${duoPresets.map(([id,l])=>duoControl('span',id,l,c.preset===id)).join('')}</div>
   <div class="duoDates">${date('from','对比开始日期')}<span>至</span>${date('to','对比结束日期')}${duoControl('latest','', '最新',false,'btn',c.to===to?'disabled':'')}</div></div>
  </div><div id="duoError" role="alert"></div>`

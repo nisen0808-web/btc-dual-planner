@@ -151,8 +151,15 @@
     }
     // Daily tolerance for display cannot be compounded into a fund claim.
     const sum=key=>products.reduce((n,p)=>n+units(p[key]),0);
-    if(!products.length||sum('from')!==units(before.net)||sum('to')!==units(after.net)){
+    if(!products.length){
       result.reason='产品明细与区间合计未完全核平，暂不拆分。';
+      return result;
+    }
+    const gaps=[['前七个交易日',sum('from')-units(before.net)],
+                ['近七个交易日',sum('to')-units(after.net)]].filter(([,gap])=>gap!==0);
+    if(gaps.length){
+      const detail=gaps.map(([label,gap])=>label+'相差 '+Math.abs(value(gap)).toFixed(8)+' 枚').join('，');
+      result.reason='按八位小数加总后，产品明细与原表合计未完全核平。'+detail+'。两段只比较原表合计。';
       return result;
     }
     result.products=products.sort((a,b)=>Math.abs(b.shift)-Math.abs(a.shift));

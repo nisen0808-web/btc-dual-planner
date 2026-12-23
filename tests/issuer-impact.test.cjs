@@ -7,6 +7,17 @@ const db=window.ETF_BASE;
 for(const a of ['BTC','ETH'])metrics.enrich(a,db[a].days,db[a].funds);
 const report=(asset,span=1,date='2026-12-18')=>impact.model(asset,db[asset],db[asset].days.find(r=>r.date===date),span);
 const pick=(m,...ids)=>impact.summarize(m,ids.map(id=>m.groups[id].key));
+test('12月22日 ETH 逐只加总有末位差，单日和七日机构分析仍以原表合计为准',()=>{
+  const day=report('ETH',1,'2026-12-22'),week=report('ETH',7,'2026-12-22');
+  assert.equal(day.net,-17076.66523266);
+  assert.equal(week.net,24022.88139476);
+  assert.equal(pick(day,0).own,-21690.6244);
+  assert.equal(pick(day,0).rest,4613.95916734);
+  assert.equal(pick(week,0).own,49580.0018);
+  assert.equal(pick(week,0).rest,-25557.12040524);
+  assert.equal(pick(day,0).flip,true);
+  assert.equal(pick(week,0).flip,true);
+});
 test('BTC 合并灰度的两只基金，贝莱德与富达可联合剔除',()=>{
   const d=report('BTC'),w=report('BTC',7);
   assert.equal(d.counted,12);

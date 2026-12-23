@@ -167,10 +167,26 @@ test('所有可比历史日期都用相邻十四条原表日变，逐基金核�
       }
       if(c.reason){
         assert.equal(c.driver,null);assert.equal(c.products.length,0);
-        assert.ok(s.funds.some((_,k)=>{
+        assert.equal(c.breakdown,null);
+        const changed=s.funds.some((_,k)=>{
           const count=slice.filter(x=>Number.isFinite(x.p[k][0])).length;
           return count>0&&count<14;
-        }));
+        });
+        if(changed){
+          assert.match(c.reason,/披露范围/);
+        }else{
+          // Separately rounded fund rows can differ from the reported total by one tick.
+          // Verify the discrepancy independently and require strict suppression of attribution.
+          const gaps=slice.map(x=>x.p.reduce((n,[held,change])=>{
+            if(!Number.isFinite(held)){assert.ok(change==null||change===0);return n}
+            assert.ok(Number.isFinite(change));
+            return n+ticks(change);
+          },0)-ticks(x.delta));
+          assert.equal(gaps.reduce((n,v)=>n+Math.abs(v),0),1);
+          assert.match(c.reason,/未完全核平/);
+          assert.ok(c.reason.includes((gaps.findIndex(v=>v!==0)<7?'前':'近')+'七个交易日相差 0.00000001 枚'));
+          assert.equal(report.productLine,'');
+        }
         continue;
       }
       full++;

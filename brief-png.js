@@ -149,10 +149,11 @@
     if(week.length){
       right(day(week[0].date)+'  –  '+day(week[6].date),850,320,250,21,muted,550);
       const {zero,ends}=bars(week.map(r=>r.delta),390,540);
+      const labels=ends.map((y,i)=>y+(week[i].delta<0?21:-20));
       const step=800/7;
       box(50+6*step+2,351,step-4,262,btc?'#fff8ee':'#f4f5ff',12);
       for(const y of [390,440,490,540]){
-        if(Math.abs(zero-y)<15)continue;
+        if(Math.abs(zero-y)<15||labels.some(v=>Math.abs(v-y)<13))continue;
         box(50,y,800,1,'#e4ebf1');
       }
       box(50,zero-1,800,2,'#9eb3c3');
@@ -162,7 +163,7 @@
           const h=Math.max(Math.abs(zero-y),1);
           box(x-26,n>0?zero-h:zero,52,h,n>0?'#10a181':'#df5367',5);
         }
-        mid(number(n),x,y+(n<0?21:-20),step-6,20,tone(n),650);
+        mid(number(n),x,labels[i],step-6,20,tone(n),650);
         mid(day(date),x,593,step-12,21,i===6?strong:muted,i===6?700:500);
       });
     }else{
@@ -188,12 +189,16 @@
     if(firms.length){
       const max=Math.max(...firms.map(g=>Math.abs(g.net)))||1;
       firms.forEach(({name,code,net},i)=>{
-        const y=375+i*52,w=Math.abs(net)/max*87;
+        const y=375+i*52,w=Math.abs(net)/max*86;
         text(name,914,y,170,22,ink,650);
         text(code,1092,y,120,18,muted);
         box(1225,y-4,174,8,'#eaf0f4',4);
-        if(w)box(net>0?1312:1312-Math.max(1,w),y-6,Math.max(w,1),12,tone(net),5);
         box(1311,y-12,2,24,'#a8bccb');
+        // A small tick beside the rule keeps subpixel changes distinct from true zero.
+        if(w>0){
+          const len=Math.max(2,w);
+          box(net>0?1313:1311-len,y-6,len,12,tone(net),5);
+        }
         right(number(net),1550,y,143,22,tone(net),680);
         if(i<firms.length-1)box(914,y+26,636,1,rule);
       });

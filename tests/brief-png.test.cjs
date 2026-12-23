@@ -13,7 +13,7 @@ const app=read('app.js').split('initState();render();')[0];
 // Run the dashboard up to its first render, then click its real action.
 // Only the browser primitives for canvas, file delivery and focus are stubbed.
 function exportBrief(hash,select=[]){
-  const events=[],output={texts:[],scales:[],busy:[]};
+  const events=[],output={texts:[],scales:[],busy:[],marks:[]};
   const mount={addEventListener(){},querySelector(){return null}};
   const button={dataset:{do:'briefPNG'},disabled:false,
     setAttribute(){output.busy.push(this.disabled)},removeAttribute(){output.busy.push(this.disabled)}};
@@ -21,6 +21,9 @@ function exportBrief(hash,select=[]){
     createLinearGradient(){return {addColorStop(){}}},
     measureText(s){return {width:s.length*16}},
     scale(x,y){output.scales.push([x,y])},
+    roundRect(x,y,w,h){
+      if(h===12&&x>=1225&&x<1399)output.marks.push({x,w});
+    },
     fillText(s,x,y,w){
       assert.ok(Number.isFinite(x+y+w)&&x>=0&&x<=1600&&y>=0&&y<=900&&w>0);
       output.texts.push(s);
@@ -78,12 +81,17 @@ test('BTC overview saves a distinct watermarked dashboard brief for the selected
 });
 
 test('ETH merges issuer holdings but shows both share volumes and correct USD total',()=>{
-  const {m,texts,name}=exportBrief('#asset=ETH&date=2026-12-22');
+  const {m,texts,name,marks}=exportBrief('#asset=ETH&date=2026-12-22');
   assert.equal(name,'ETH_现货ETF简报_2026-12-22.png');
   assert.equal(m.stock.map(v=>v.symbol).join('/'),'ETHA/ETHB/ETHA + ETHB');
   assert.equal(m.rows[0].code,'ETHA + ETHB');
   assert.equal(brief.number(m.summary.own),'−21,690.62');
   assert.equal(brief.number(m.summary.rest),'+4,613.96');
+  assert.equal(marks.length,5);
+  marks.forEach(({x,w},i)=>{
+    assert.ok(w>=2);
+    assert.ok(m.rows[i].net>0?x>=1313:x+w<=1311);
+  });
   for(const value of ['+4,613.96','+24,022.88','$337,670,619.13','$17,299,860.18','$354,970,479.31'])
     assert.ok(texts.includes(value),value);
   assert.doesNotMatch(texts.join(' '),/IBIT/);

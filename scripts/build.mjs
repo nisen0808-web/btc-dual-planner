@@ -159,7 +159,7 @@ let html=read('index.html');
 const manifest=/<script id="daily-archive" type="application\/json">[^<]*<\/script>/;
 check(manifest.test(html),'Missing daily archive in index.html');
 html=html.replace(manifest,'<script id="daily-archive" type="application/json">'+json(archived)+'</script>');
-for(const file of ['data.js','metrics.js','daily.js','app.js','style.css','volume-study.js','volume-study.css','research.js','research-view.js','research-view.css','editorials.js','report-archive.js','report-archive.css','issuer-impact.js','issuer-impact.css']){
+for(const file of ['data.js','metrics.js','daily.js','app.js','style.css','volume-study.js','volume-study.css','research.js','research-view.js','research-view.css','editorials.js','report-archive.js','report-archive.css','issuer-impact.js','issuer-impact.css','brief-png.js']){
   const version=(file==='data.js'?assets.map(a=>data[a].days.at(-1).date).sort().at(-1)+'-':'')+hash(outputs[file]??read(file));
   const pattern=new RegExp('((?:href|src)="'+file.replace('.','\\.')+')(?:\\?v=[^"]*)?"','g');
   check(html.match(pattern)?.length===1,'Missing or duplicate asset in index.html: '+file);

@@ -130,5 +130,11 @@
     box.innerHTML=contents(m,s);
     box.querySelector('[data-impact="'+id+'"]')?.focus({preventScroll:true});
   });
-  return {render,model,summarize,change};
+  // Resolve saved keys against this date's model. Never carry a previous row's values across dates.
+  function selection(m){
+    if(!m)return null;
+    const keys=settings.get(m.asset)?.picked;
+    return (keys&&summarize(m,keys))||summarize(m,[m.groups[0].key]);
+  }
+  return {render,model,summarize,change,selection};
 });

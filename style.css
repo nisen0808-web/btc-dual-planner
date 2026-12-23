@@ -2236,3 +2236,25 @@ html[data-night="1"] :is(.readerGraph,.receipt,.readerTable,.orgPanel,.briefAudi
  .dailyCard .dailyBody p { line-height:1.72; margin:.6em 0; }
  .readerTools .readerTabs button, .stockTools .readerTabs button { min-height:36px; }
 }
+
+/* Separate the on-demand dashboard brief from the archived report links. */
+#main .readerModes .briefSave{
+ display:inline-flex;align-items:center;justify-content:center;gap:7px;
+ border-color:#195476;background:#195476;color:#fff;padding:0 13px;
+ font-weight:650;white-space:nowrap;min-height:38px
+}
+#main .readerModes .briefSave span{
+ border-left:1px solid #ffffff57;padding-left:9px;margin-left:2px;
+ font-weight:500;font-size:.94em;color:#def0fb
+}
+#main .readerModes .briefSave:hover{background:#103d59}
+#main .readerModes .briefSave:focus-visible{outline:3px solid #68b7e7;outline-offset:2px}
+#main .readerModes .briefSave:disabled{cursor:progress;opacity:.65}
+html[data-night="1"] #main .readerModes .briefSave{background:#225d81!important;border-color:#4984a8!important;color:white!important}
+@media(max-width:880px){
+ .readerTools .readerModes:has(.briefSave){width:100%;margin:2px 0 0;gap:6px}
+ #main .readerModes .briefSave{min-height:42px;margin-right:auto;padding-inline:10px}
+}
+@media(max-width:365px){
+ #main .readerModes .briefSave span{display:none}
+}

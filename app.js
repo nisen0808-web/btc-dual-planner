@@ -16,6 +16,7 @@ const paths={
  book:'M12 6C10 4 6 3 2 4v15c4-1 8 0 10 2 2-2 6-3 10-2V4c-4-1-8 0-10 2Zm0 0v15',
  info:'M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0M12 11v5M12 7.5v.2',
  upload:'M12 16V3m-5 5 5-5 5 5M3 15v4a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-4',
+ download:'M12 3v13m-5-5 5 5 5-5M3 16v3a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-3',
  left:'m15 6-6 6 6 6',right:'m9 6 6 6-6 6', down:'m6 9 6 6 6-6',up:'m6 15 6-6 6 6',
  calendar:'M5 5h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2M7 3v4m10-4v4M3 10h18M8 14h1m3 0h1m3 0h.1M8 17h1m3 0h1',
  wallet:'M3 8.5V6a2 2 0 0 1 2-2h13v4M3 8h16a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Zm18 4h-5a2 2 0 0 0 0 4h5',
@@ -230,7 +231,7 @@ function saveHistoryRows(){
  if(page!==1&&page!==2)return;
  saveCSV(historyItems(page===2),page===2?fundId:-1,'筛选');
 }
-function pngFile(filename,height,draw){
+function pngFile(filename,height,draw,done=()=>{}){
  try{
   const canvas=document.createElement('canvas');
   canvas.width=3200;canvas.height=height*2;
@@ -245,9 +246,26 @@ function pngFile(filename,height,draw){
      modal('长按图片保存','<p class="explain">也可以打开原图后保存。</p><a target="_blank" rel="noopener" href="'+src+'"><img alt="ETF 图表" style="display:block;width:100%" src="'+src+'"></a>');
      $('#modal').addEventListener('close',()=>setTimeout(()=>URL.revokeObjectURL(src),120000),{once:true});
     }else deliverFile(blob,filename+'.png');
-   }catch{toast('暂时无法保存图片，请用系统浏览器重试。')}
+   }catch{toast(tr('暂时无法保存图片，请用系统浏览器重试。','Could not save the image. Try your system browser.'))}
+   finally{done()}
   },'image/png');
- }catch{toast('浏览器无法绘制高清图片。')}
+ }catch{done();toast(tr('浏览器无法绘制高清图片。','Unable to render a high-resolution image.'))}
+}
+function saveBriefPNG(el){
+ if(page!==0||lens||!current?.date||el.disabled)return;
+ const api=window.ETF_BRIEF;
+ if(!api||!window.ETF_DAILY)return toast(tr('简报组件尚未载入，请刷新页面。','Refresh the page to load the PNG exporter.'));
+ // Capture the current values now. Encoding is asynchronous and must not reread the dashboard.
+ const f=window.ETF_DAILY.facts(asset,S(),current.index,7);
+ const issuers=issuerView({f}).selected;
+ const impact=window.ETF_IMPACT;
+ const selection=issuers&&impact?.selection?.(impact.model(asset,S(),current,issuers.span,f,issuerName));
+ const brief=api.snapshot({f,issuers,selection,holdBasis,english,issuerName,scope:english?regionEN(f.scope):f.scope,
+  stock:stockSummary([current.date]),price:priceAt(asset,current.date)});
+ el.disabled=true;el.setAttribute('aria-busy','true');
+ pngFile(brief.filename,api.height,c=>api.draw(c,brief),()=>{
+  el.disabled=false;el.removeAttribute('aria-busy');
+ });
 }
 function printSheet(c,height,heading,meta,lead){
  const ink='#122942',muted='#526b81',paper='#ffffff',rule='#dfebf2',blue='#23679b';
@@ -1085,6 +1103,7 @@ document.addEventListener('click',e=>{
   case 'dayBasis':holdBasis=v==='hold';render();break;
   case 'peerSpan':if([7,30,90].includes(i)){peerSpan=i;stateURL();const box=el.closest('.peerCompare');box.outerHTML=peerPanel(true);$('.peerCompare [aria-pressed="true"]')?.focus?.({preventScroll:true})}break;
   case 'reportPNG':saveDailyImage();break;
+  case 'briefPNG':saveBriefPNG(el);break;
   case 'previewReport':case 'viewArchive':window.ETF_ARCHIVE?.open(asset,current.date,modal,action==='previewReport');break;
   case 'copyFull':copyDaily(false,false,true);break;
   case 'rowsCSV':saveHistoryRows();break;
@@ -1227,7 +1246,7 @@ function cardMetric(r,k){
 function basisControls(){
  if(page!==1&&!panelPref().metrics.some(k=>periodKeys.includes(k))&&!panelPref().items.some(i=>i.key==='flows'))return '';
  const scope=page===1?'月内变化':'月内、年内、上市以来';
- const note=page===1?'当日与七日按原表日变统计。':'原版日报按持仓差，简图跟随所选口径。当日与七日均按原表日变。';
+ const note=page===1?'当日与七日按原表日变统计。':'原版日报按持仓差，PNG 简报和简图跟随所选口径。当日与七日均按原表日变。';
  return '<div class="basisControls"><span>'+scope+'</span><div class="seg" role="group" aria-label="累计口径">'+tab('dayBasis','hold','持仓差',holdBasis)+tab('dayBasis','sum','累计日变',!holdBasis)+'</div><small>'+note+'</small></div>';
 }
 function customStats(){
@@ -1859,8 +1878,11 @@ function stockStamp(sheet,dates,wide=false){
 
 function toolRow(){
  const pages=[['',tr('日报','Daily')],['volume',tr('成交量','Volume')],['issuer',tr('机构','Issuers')],['study',tr('机构排行与回看','Research')],['week',tr('周报','Week')],['month',tr('月报','Month')]];
+ const save=!lens&&current.date?'<button type="button" class="briefSave" data-do="briefPNG" title="'+
+  esc(asset+' · '+current.date+tr(' · 保存带 @PhyrexNi 水印的横版简报',' · Save a landscape brief with the @PhyrexNi watermark'))+'">'+
+  ico('download',17)+tr('保存 PNG','Save PNG')+'<span>'+asset+tr(' 简报',' brief')+'</span></button>':'';
  return '<div class="readerTools"><div class="readerTabs">'+pages.map(([v,t])=>actionBtn('reader',v,t,lens===v)).join('')+'</div><div class="readerModes">'+
- actionBtn('language','',tr('English','中文'),english)+actionBtn('appearance','',night?tr('浅色','Light'):tr('深色','Dark'),night)+'</div></div>';
+ save+actionBtn('language','',tr('English','中文'),english)+actionBtn('appearance','',night?tr('浅色','Light'):tr('深色','Dark'),night)+'</div></div>';
 }
 function theme(){
  const root=document.documentElement;

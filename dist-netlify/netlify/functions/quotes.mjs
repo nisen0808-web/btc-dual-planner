@@ -106,6 +106,63 @@ export function createBinanceReader() {
     return failure(kind,'unavailable','Binance 产品列表未能完整读取，暂不提供报价。');
   }
 
+  // Explicit anonymous fallback for a moving catalogue. It never claims a
+  // complete list, borrows a strict snapshot, reads env, or switches to SAPI.
+  async function fetchChangingPublic(started) {
+    const kind='public_web',items=new Map(),conflicts=new Set(),reportedTotals=[];
+    let oldestServerTime=Infinity,lastServerTime=0;
+    for(let page=1;page<=maxPages;page++){
+      const remaining=totalReadMilliseconds-(Date.now()-started);
+      if(remaining<=0)return failure(kind,'unavailable','读取 Binance 产品列表超时，请稍后刷新。');
+      let response,body;
+      try{
+        response=await fetch(publicSource+'&pageIndex='+page,{
+          method:'GET',headers:{...publicHeaders},credentials:'omit',redirect:'manual',
+          signal:AbortSignal.timeout(Math.max(1,remaining)),cache:'no-store'
+        });
+        if(response.status===429||response.status===418)return failure(kind,'unavailable','Binance 请求频率或配额受限，请稍后刷新。');
+        if(response.status!==200)return failure(kind,'unavailable','Binance 产品接口暂不可用（HTTP '+response.status+'）。');
+        try{body=await response.json();}catch{return failure(kind,'unavailable','Binance 接口未返回有效 JSON 产品数据。');}
+      }catch(error){
+        return failure(kind,'unavailable',error?.name==='AbortError'||error?.name==='TimeoutError'?'读取 Binance 产品列表超时，请稍后刷新。':'Binance 产品接口暂时无法连接，请稍后刷新。');
+      }
+      const checkedAt=Date.now();
+      if(checkedAt-started>=totalReadMilliseconds)return failure(kind,'unavailable','读取 Binance 产品列表超时，请稍后刷新。');
+      if(body?.code!=='000000')return failure(kind,'unavailable','Binance 产品接口拒绝了本次只读请求，暂未取得报价。');
+      const data=body?.data;
+      if(!data||typeof data!=='object'||Array.isArray(data)||data.total==null||data.total===''||!Array.isArray(data.list)||data.list.length>pageSize)return invalidData(kind);
+      const reportedTotal=num(data.total),serverTime=Date.parse(response.headers.get('date')||'');
+      if(!Number.isSafeInteger(reportedTotal)||reportedTotal<0||reportedTotal>pageSize*maxPages)return invalidData(kind);
+      const expectedCount=Math.min(pageSize,Math.max(0,reportedTotal-(page-1)*pageSize));
+      if(data.list.length!==expectedCount)return failure(kind,'unavailable','Binance 变动产品单页数据与报告总数不符，未使用截断报价。');
+      if(!Number.isSafeInteger(serverTime)||serverTime<=0||serverTime>checkedAt+2000||checkedAt-serverTime>=30000||serverTime<lastServerTime)return failure(kind,'unavailable','Binance 产品分页的服务器时间无效或已超过 30 秒，请刷新后重新读取。');
+      oldestServerTime=Math.min(oldestServerTime,serverTime);lastServerTime=serverTime;reportedTotals.push(reportedTotal);
+      for(const raw of data.list){
+        const item=sanitize(raw,kind);
+        if(!item||num(item.strikePrice)>1e15||num(item.minAmount)>1e15||num(item.maxAmount)>1e15)return invalidData(kind);
+        if(conflicts.has(item.id))continue;
+        const previous=items.get(item.id);
+        // Quarantine conflicting observations permanently for this batch.
+        // Do not pick a higher APR or combine fields from different reads.
+        if(previous&&JSON.stringify(previous)!==JSON.stringify(item)){
+          items.delete(item.id);conflicts.add(item.id);continue;
+        }
+        if(!previous)items.set(item.id,item);
+      }
+      if(data.list.length<pageSize){
+        const completedAt=Date.now();
+        if(completedAt-started>=totalReadMilliseconds)return failure(kind,'unavailable','读取 Binance 产品列表超时，请稍后刷新。');
+        if(completedAt-oldestServerTime>=30000)return failure(kind,'unavailable','Binance 产品分页的服务器时间无效或已超过 30 秒，请刷新后重新读取。');
+        if(!items.size)return failure(kind,'unavailable','Binance 变动列表未取得可核验的有效产品，暂不提供报价。');
+        return {status:'ready',items:[...items.values()],serverTime:oldestServerTime,lastServerTime,
+          fetchedAt:started,completedAt,source:publicSource,sourceType:kind,eligibility:eligibility(kind),
+          catalogueComplete:false,coverageReason:'changing_catalogue',total:items.size,pageCount:page,
+          reportedTotals,rejectedConflictCount:conflicts.size};
+      }
+    }
+    return failure(kind,'unavailable','Binance 变动产品列表达到安全分页上限仍未读到末页，暂不提供报价。');
+  }
+
   async function readPublic(started) {
     if(fresh(publicSnapshot))return publicSnapshot;
     if(publicPending)return publicPending;
@@ -135,6 +192,10 @@ export function createBinanceReader() {
     if(!key){activeKey=null;generation++;sapiSnapshot=null;sapiPending=null;return {...publicResult,fallbackStatus:'authorization_required'};}
     const result=await readSapi(key,started);
     return copy({...result,publicStatus:publicResult.status});
+  };
+
+  read.changingPublic=async function changingPublic(){
+    return copy(await fetchChangingPublic(Date.now()));
   };
 
   // This probe never accepts env, a Request, credentials, a URL, or caller headers.
@@ -197,7 +258,7 @@ const BNO_TTL=30000,BNO_CACHE=3000,BNO_TIMEOUT=10000,BNO_LIMIT=4*1024*1024;
 const bnoNumber=x=>typeof x==='number'&&Number.isFinite(x)?x:typeof x==='string'&&/^(?:\d+(?:\.\d*)?|\.\d+)$/.test(x)&&x.length<=50?Number(x):NaN;
 const bnoPositive=x=>Number.isFinite(x)&&x>0&&x<=1e15;
 const bnoTime=(time,now)=>Number.isSafeInteger(time)&&time>0&&time<=now+2000&&now-time<BNO_TTL;
-const bnoSymbol=s=>typeof s==='string'&&/^BTC-\d{6}-(?:[1-9]\d{0,8})(?:\.\d{1,4})?-P$/.test(s);
+const bnoSymbol=s=>typeof s==='string'&&/^BTC-\d{6}-(?:[1-9]\d{0,8})(?:\.\d{1,4})?-[PC]$/.test(s);
 const bnoError=message=>{throw Error(message);};
 const bnoReply=(body,status=200)=>Response.json(body,{status,headers:{'cache-control':'no-store','x-content-type-options':'nosniff'}});
 function bnoExpiry(symbol){
@@ -205,33 +266,33 @@ function bnoExpiry(symbol){
  const time=Date.UTC(year,month-1,day,8),d=new Date(time);
  return d.getUTCFullYear()===year&&d.getUTCMonth()===month-1&&d.getUTCDate()===day?time:NaN;
 }
-function bnoContract(row,parent,now){
- if(!row||row.underlying!=='BTCUSDT'||row.quoteAsset!=='USDT'||row.side!=='PUT'||row.status!=='TRADING'||!bnoSymbol(row.symbol)||row.contractType!=='CRYPTO_OPTIONS'||row.underlyingType!=='CRYPTO')return null;
+function bnoContract(row,parent,now,type='PUT'){
+ if(!row||row.underlying!=='BTCUSDT'||row.quoteAsset!=='USDT'||row.side!==type||!['PUT','CALL'].includes(type)||!row.symbol?.endsWith(type==='CALL'?'-C':'-P')||row.status!=='TRADING'||!bnoSymbol(row.symbol)||row.contractType!=='CRYPTO_OPTIONS'||row.underlyingType!=='CRYPTO')return null;
  const strike=bnoNumber(row.strikePrice),expires=row.expiryDate,unit=bnoNumber(row.unit);
  if(!bnoPositive(strike)||Number(row.symbol.split('-')[2])!==strike||!Number.isSafeInteger(expires)||expires<=now||bnoExpiry(row.symbol)!==expires||unit!==1)return null;
  const lot=row.filters?.find(x=>x.filterType==='LOT_SIZE'),price=row.filters?.find(x=>x.filterType==='PRICE_FILTER');
  const step=bnoNumber(lot?.stepSize),min=bnoNumber(lot?.minQty),max=bnoNumber(lot?.maxQty),priceTick=bnoNumber(price?.tickSize);
  if(!bnoPositive(step)||step>1||!bnoPositive(min)||!bnoPositive(max)||max<min||!bnoPositive(priceTick))return null;
  const nakedSell=typeof row.nakedSell==='boolean'?row.nakedSell:null;
- return {symbol:row.symbol,strike,expires,unit:1,underlying:'BTCUSDT',settleCoin:'USDT',currency:'USDT',status:'TRADING',step,min,max,priceTick,
+ return {symbol:row.symbol,optionType:type,strike,expires,unit:1,underlying:'BTCUSDT',settleCoin:'USDT',currency:'USDT',status:'TRADING',step,min,max,priceTick,
   nakedSell,nakedSellSource:nakedSell===null?'unverified_symbol':'public_symbol',underlyingNakedSell:typeof parent?.nakedSell==='boolean'?parent.nakedSell:null,
   sellPermissionScope:nakedSell===null&&typeof parent?.nakedSell==='boolean'?'underlying':nakedSell===null?'unverified':'symbol',sellPermissionSource:BNO_ROOT+'exchangeInfo',
   taker:.00024,cap:.10,delivery:.00015,deliveryCap:.10,deliveryExemptionConfirmed:false,deliveryClassification:'standard',spot:.001,spotDeductBase:true,
   openingRateSource:'published_standard',deliveryRateSource:'published_standard',spotRateSource:'published_standard',accountFeeVerified:false,
-  feeTier:'公开普通费率；个人账户费率和优惠未核实',feeCheckedAt:'2026-10-23',feeSourceURLs:{opening:BNO_FEES,delivery:BNO_FEES,spot:BNO_SPOT_FEES},
-  feeProvenance:{basis:'published_standard',personalRateVerified:false,openingRate:.00024,openingCap:.10,deliveryRate:.00015,deliveryCap:.10,spotRate:.001,checkedAt:'2026-10-23',sources:[BNO_FEES,BNO_SPOT_FEES]},
-  feeNote:'期权开仓按公开 0.024%（新挂 Crypto Options 优惠），上限为各档权利金的 10%；交割 0.015%，上限为内在价值的 10%；现货普通费率 0.1%。个人账户费率、BNB 抵扣和费币种须连接后核实。'};
+  feeTier:'公开普通费率；个人账户费率和优惠未核实',feeCheckedAt:'2026-11-13',feeSourceURLs:{opening:BNO_FEES,delivery:BNO_FEES,spot:BNO_SPOT_FEES},
+  feeProvenance:{basis:'published_standard',personalRateVerified:false,openingRate:.00024,openingCap:.10,deliveryRate:.00015,deliveryCap:.10,spotRate:.001,checkedAt:'2026-11-13',sources:[BNO_FEES,BNO_SPOT_FEES]},
+  feeNote:'期权开仓按公开费率 0.024% 估算，最高为各档权利金的 10%。交割费率为 0.015%，最高为内在价值的 10%。现货普通费率为 0.1%。个人等级、活动优惠及手续费抵扣可能改变实际费用。'};
 }
-export function normalizeBinanceOptionsMarket(specs,index,now=Date.now()){
+export function normalizeBinanceOptionsMarket(specs,index,now=Date.now(),type='PUT'){
  if(!specs||!Array.isArray(specs.optionSymbols)||specs.optionSymbols.length>30000||!Array.isArray(specs.optionContracts)||!bnoTime(specs.serverTime,now)||!bnoTime(index?.time,now))bnoError('Binance 公开合约或指数时间无效、已超过 30 秒');
  const parent=specs.optionContracts.find(x=>x.baseAsset==='BTC'&&x.quoteAsset==='USDT'&&x.underlying==='BTCUSDT'&&x.settleAsset==='USDT');
  if(!parent)bnoError('Binance 未返回 BTC/USDT 期权市场');
  const spot=bnoNumber(index.indexPrice);if(!bnoPositive(spot))bnoError('Binance BTC/USDT 指数价格无效');
  const seen=new Set(),contracts=[];
- for(const row of specs.optionSymbols){const contract=bnoContract(row,parent,now);if(!contract)continue;if(seen.has(contract.symbol))bnoError('Binance 公开合约标识重复');seen.add(contract.symbol);contracts.push(contract);}
+ for(const row of specs.optionSymbols){const contract=bnoContract(row,parent,now,type);if(!contract)continue;if(seen.has(contract.symbol))bnoError('Binance 公开合约标识重复');seen.add(contract.symbol);contracts.push(contract);}
  contracts.sort((a,b)=>a.expires-b.expires||a.strike-b.strike);
- if(!contracts.length)bnoError('Binance 暂无可核实的 BTC/USDT PUT 合约');
- return {status:'ready',platform:'binance',currency:'USDT',source:'Binance BTC/USDT 期权指数及真实挂牌',sourceType:'official_public_api',sourceURLs:[BNO_ROOT+'exchangeInfo',BNO_ROOT+'index?underlying=BTCUSDT'],documentation:BNO_DOC,time:Math.min(specs.serverTime,index.time),metadataTime:specs.serverTime,indexTime:index.time,receivedAt:now,spot,contracts};
+ if(!contracts.length)bnoError('Binance 暂无可核实的 BTC/USDT '+type+' 合约');
+ return {status:'ready',platform:'binance',currency:'USDT',optionType:type,source:'Binance BTC/USDT 期权指数及真实挂牌',sourceType:'official_public_api',sourceURLs:[BNO_ROOT+'exchangeInfo',BNO_ROOT+'index?underlying=BTCUSDT'],documentation:BNO_DOC,time:Math.min(specs.serverTime,index.time),metadataTime:specs.serverTime,indexTime:index.time,receivedAt:now,spot,contracts};
 }
 function bnoLevels(rows,bid){
  if(!Array.isArray(rows)||rows.length>1000)bnoError('Binance 盘口深度格式无效');
@@ -245,7 +306,7 @@ export function normalizeBinanceOptionsBook(raw,symbol,now=Date.now()){
  if(bids.length&&asks.length&&bids[0].price>=asks[0].price)bnoError('Binance 期权盘口交叉，等待新报价');
  return {status:'ready',platform:'binance',currency:'USDT',symbol,time:raw.T,receivedAt:now,lastUpdateId:raw.lastUpdateId,bids,asks,depthLimit:1000,sourceType:'official_public_api',source:BNO_ROOT+'depth?symbol='+encodeURIComponent(symbol)+'&limit=1000'};
 }
-export function createBinanceOptionsReader({fetchImpl=(...args)=>fetch(...args),now=()=>Date.now()}={}){
+export function createBinanceOptionsReader({fetchImpl=(...args)=>fetch(...args),now=()=>Date.now(),type='PUT'}={}){
  let market=null,marketPending=null;const books=new Map(),pending=new Map();
  const fresh=x=>x&&bnoTime(x.time,now())&&now()-x.receivedAt<BNO_CACHE;
  async function read(path){
@@ -257,11 +318,11 @@ export function createBinanceOptionsReader({fetchImpl=(...args)=>fetch(...args),
  }
  async function loadMarket(){
   if(fresh(market))return market;if(marketPending)return marketPending;
-  marketPending=(async()=>{const [specs,index]=await Promise.all([read('exchangeInfo'),read('index?underlying=BTCUSDT')]);market=normalizeBinanceOptionsMarket(specs,index,now());return market;})();
+  marketPending=(async()=>{const [specs,index]=await Promise.all([read('exchangeInfo'),read('index?underlying=BTCUSDT')]);market=normalizeBinanceOptionsMarket(specs,index,now(),type);return market;})();
   try{return await marketPending;}finally{marketPending=null;}
  }
  async function loadBook(symbol){
-  if(!bnoSymbol(symbol))bnoError('仅支持真实 BTC/USDT PUT 合约');
+  if(!bnoSymbol(symbol)||!symbol.endsWith(type==='CALL'?'-C':'-P'))bnoError('仅支持当前方向真实 BTC/USDT 期权合约');
   const listed=await loadMarket();if(!listed.contracts.some(x=>x.symbol===symbol))bnoError('所选接币价与到期日在 Binance 没有真实挂牌 PUT');
   const cached=books.get(symbol);if(fresh(cached))return cached;if(pending.has(symbol))return pending.get(symbol);if(pending.size>=8)bnoError('公开盘口读取繁忙，请稍后刷新');
   const task=(async()=>{const value=normalizeBinanceOptionsBook(await read('depth?symbol='+encodeURIComponent(symbol)+'&limit=1000'),symbol,now());books.delete(symbol);books.set(symbol,value);while(books.size>32)books.delete(books.keys().next().value);return value;})();pending.set(symbol,task);
@@ -272,7 +333,7 @@ export function createBinanceOptionsReader({fetchImpl=(...args)=>fetch(...args),
   if(!['GET','HEAD'].includes(request.method))return new Response('Method not allowed',{status:405,headers:{allow:'GET, HEAD','cache-control':'no-store'}});
   if(!marketPath&&!bookPath)return bnoReply({status:'unavailable',reason:'未知公开期权接口'},404);
   const keys=[...url.searchParams.keys()];
-  if(marketPath&&keys.length||bookPath&&(keys.length!==1||keys[0]!=='symbol'||url.searchParams.getAll('symbol').length!==1||!bnoSymbol(url.searchParams.get('symbol'))))return bnoReply({status:'unavailable',reason:'公开期权参数无效'},400);
+  if(marketPath&&keys.length||bookPath&&(keys.length!==1||keys[0]!=='symbol'||url.searchParams.getAll('symbol').length!==1||!bnoSymbol(url.searchParams.get('symbol'))||!url.searchParams.get('symbol').endsWith(type==='CALL'?'-C':'-P')))return bnoReply({status:'unavailable',reason:'公开期权参数无效'},400);
   try{const value=marketPath?await loadMarket():await loadBook(url.searchParams.get('symbol'));return request.method==='HEAD'?new Response(null,{headers:{'content-type':'application/json','cache-control':'no-store'}}):bnoReply(value);}
   catch(error){return bnoReply({status:'unavailable',platform:'binance',reason:error.message,sourceType:'official_public_api',time:0,receivedAt:0},502);}
  }

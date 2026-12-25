@@ -281,7 +281,7 @@ function bnoContract(row,parent,now,type='PUT'){
   openingRateSource:'published_standard',deliveryRateSource:'published_standard',spotRateSource:'published_standard',accountFeeVerified:false,
   feeTier:'公开普通费率；个人账户费率和优惠未核实',feeCheckedAt:'2026-11-13',feeSourceURLs:{opening:BNO_FEES,delivery:BNO_FEES,spot:BNO_SPOT_FEES},
   feeProvenance:{basis:'published_standard',personalRateVerified:false,openingRate:.00024,openingCap:.10,deliveryRate:.00015,deliveryCap:.10,spotRate:.001,checkedAt:'2026-11-13',sources:[BNO_FEES,BNO_SPOT_FEES]},
-  feeNote:'期权开仓按公开 0.024%（新挂 Crypto Options 优惠），上限为各档权利金的 10%；交割 0.015%，上限为内在价值的 10%；现货普通费率 0.1%。个人账户费率、BNB 抵扣和费币种须连接后核实。'};
+  feeNote:'期权开仓按公开费率 0.024% 估算，最高为各档权利金的 10%。交割费率为 0.015%，最高为内在价值的 10%。现货普通费率为 0.1%。个人等级、活动优惠及手续费抵扣可能改变实际费用。'};
 }
 export function normalizeBinanceOptionsMarket(specs,index,now=Date.now(),type='PUT'){
  if(!specs||!Array.isArray(specs.optionSymbols)||specs.optionSymbols.length>30000||!Array.isArray(specs.optionContracts)||!bnoTime(specs.serverTime,now)||!bnoTime(index?.time,now))bnoError('Binance 公开合约或指数时间无效、已超过 30 秒');

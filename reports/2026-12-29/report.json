@@ -1,0 +1,17 @@
+{
+  "date": "2026-12-29",
+  "template": "phyrex-six-v1",
+  "BTC": {
+    "total": "1154793.3129000003",
+    "delta": "560.97919999994201",
+    "seven": "3014.06904200337903",
+    "sha256": "9bfb3987acf9b24d6669bba21ff2282d0efeaa92c7d3a81b6aca67efa9ba45ab"
+  },
+  "ETH": {
+    "total": "5006220.2830780782",
+    "delta": "-23491.866210484444",
+    "seven": "16395.99836080402845",
+    "sha256": "09c76818e87cad0a275c795c379d1274be718a642916dda810cb703b68da236f"
+  },
+  "zipSha256": "17e5ce5aab3bc44a7139881c87266d9b8ec31863fe41b08fd943ce9b7fdcbbac"
+}
